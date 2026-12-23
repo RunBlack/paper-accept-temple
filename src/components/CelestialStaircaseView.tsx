@@ -1,0 +1,655 @@
+import { useState } from 'react';
+import { Flame, Crown } from 'lucide-react';
+import { CONFERENCE_SHRINES, JOURNAL_SHRINES } from '../data/shrines';
+import { formatCcfddlCountdown, type CcfddlConference } from '../lib/ccfddl';
+import { DivineLightVFX } from './DivineLightVFX';
+import type { Shrine } from '../types';
+
+interface CelestialStaircaseViewProps {
+  selectedShrine: Shrine;
+  shrineCounts: Record<string, number>;
+  ccfddlMap?: Record<string, CcfddlConference>;
+  onSelectShrine: (shrine: Shrine) => void;
+  onEnterShrine: (shrine: Shrine) => void;
+}
+
+interface StairFlightSpec {
+  tiers: number[];
+  /** Distance from outer screen edge (%) — sweeps strongly inward along the real 3D staircase angle */
+  outerPct: number;
+  /** Width of this step (%) — foreshortens with 3D depth while leaving the center White-Jade Altar 100% open */
+  widthPct: number;
+  /** Harmonic 3D perspective vertical pitch (%) — wider step depth in foreground, compressing toward the 33rd-Heaven Gate */
+  topPct: number;
+  /** 3D physical golden step riser thickness (px) — foreshortens from 12px at foreground foot to 7px at summit */
+  riserPx: number;
+  realm: 'apex' | 'gold' | 'jade-gold' | 'jade';
+}
+
+/**
+ * 11 Harmonic 3D Linear-Perspective Flights ascending diagonally from the foreground White-Jade Plaza
+ * right up to the glowing doorway threshold of the Twin 33rd-Heaven Vermilion-Gold Palace Gates!
+ * - Outer edge sweeps: 0.8% -> 24.8% (+24.0% strong diagonal 3D convergence!)
+ * - Inner edge sweeps: 35.4% -> 45.4% (+10.0% diagonal inward convergence, leaving 29.2% = ~467px open at the bottom altar!)
+ * - Vertical pitch foreshortens harmonically: 9.0% in foreground -> 6.3% near summit!
+ */
+const PERSPECTIVE_FLIGHTS: StairFlightSpec[] = [
+  { tiers: [33],             outerPct: 24.8, widthPct: 20.6, topPct: 15.2, riserPx: 8,  realm: 'apex' },
+  { tiers: [31, 32],         outerPct: 22.1, widthPct: 22.2, topPct: 21.5, riserPx: 7,  realm: 'gold' },
+  { tiers: [29, 30],         outerPct: 19.4, widthPct: 23.8, topPct: 28.0, riserPx: 8,  realm: 'gold' },
+  { tiers: [26, 27, 28],     outerPct: 16.8, widthPct: 25.4, topPct: 34.8, riserPx: 8,  realm: 'gold' },
+  { tiers: [23, 24, 25],     outerPct: 14.2, widthPct: 27.0, topPct: 41.9, riserPx: 9,  realm: 'jade-gold' },
+  { tiers: [20, 21, 22],     outerPct: 11.7, widthPct: 28.5, topPct: 49.3, riserPx: 9,  realm: 'jade-gold' },
+  { tiers: [17, 18, 19],     outerPct: 9.3,  widthPct: 30.0, topPct: 57.0, riserPx: 10, realm: 'jade' },
+  { tiers: [13, 14, 15, 16], outerPct: 7.0,  widthPct: 31.4, topPct: 65.0, riserPx: 10, realm: 'jade' },
+  { tiers: [9, 10, 11, 12],  outerPct: 4.8,  widthPct: 32.8, topPct: 73.3, riserPx: 11, realm: 'jade' },
+  { tiers: [5, 6, 7, 8],     outerPct: 2.7,  widthPct: 34.1, topPct: 81.9, riserPx: 12, realm: 'jade' },
+  { tiers: [1, 2, 3, 4],     outerPct: 0.8,  widthPct: 34.8, topPct: 90.9, riserPx: 13, realm: 'jade' },
+];
+
+function shortDisplayName(name: string): string {
+  return name
+    .replace('凌霄金榜 · Best Paper 殿', 'Best Paper 凌霄殿')
+    .replace('太清珠峰 · CNS 正刊殿', 'Nature · Science · Cell')
+    .replace('Nature / Science 顶级子刊', 'Nature · Sci 子刊')
+    .replace('CCF-C 综合护法殿', 'CCF-C 总殿')
+    .replace('USENIX Security / NDSS', 'USENIX · NDSS')
+    .replace('IEEE S&P / ACM CCS', 'S&P · CCS')
+    .replace('MobiCom / INFOCOM', 'MobiCom')
+    .replace('SIGCOMM / NSDI', 'SIGCOMM')
+    .replace('ACM TOSEM / IEEE TSE', 'TOSEM · TSE')
+    .replace('Pattern Recognition Letters', 'PR Letters')
+    .replace('Information Sciences', 'Info. Sci.')
+    .replace('Pattern Recognition', 'Pattern Rec.')
+    .replace('Neural Networks', 'Neural Net.')
+    .replace('Neurocomputing', 'Neurocomp.')
+    .replace('长明催审专殿', '催审护法殿')
+    .replace('WWW (WebConf)', 'WWW');
+}
+
+/**
+ * 3D Perspective Monumental White-Jade & Molten-Gold Staircase SVG Architecture
+ * Uses translucent golden-jade glaze so the painted 3D dragon balustrades & shaded stairs fuse seamlessly,
+ * while rendering crisp 3D trapezoidal treads, chiseled 24K gold risers, cast step shadows,
+ * central crimson-gold Imperial Ascension Carpet (丹陛登天御道), and glowing golden lanterns!
+ */
+function MonumentalStaircaseSVG({
+  activeSide,
+  activeTier,
+}: {
+  activeSide: 'conference' | 'journal';
+  activeTier: number;
+}) {
+  const renderRampGeometry = (side: 'left' | 'right') => {
+    const isLeft = side === 'left';
+    const isCurrentSide =
+      (isLeft && activeSide === 'conference') || (!isLeft && activeSide === 'journal');
+
+    const getXBounds = (f: StairFlightSpec) => {
+      if (isLeft) {
+        return { xOuter: f.outerPct * 16, xInner: (f.outerPct + f.widthPct) * 16 };
+      }
+      return {
+        xInner: (100 - f.outerPct - f.widthPct) * 16,
+        xOuter: (100 - f.outerPct) * 16,
+      };
+    };
+
+    const topF = PERSPECTIVE_FLIGHTS[0];
+    const botF = PERSPECTIVE_FLIGHTS[PERSPECTIVE_FLIGHTS.length - 1];
+    const topB = getXBounds(topF);
+    const botB = getXBounds(botF);
+    const yTop = topF.topPct * 6.8 + 14;
+    const yBot = botF.topPct * 6.8 + 56;
+
+    const outerRailXTop = isLeft ? topB.xOuter - 9 : topB.xOuter + 9;
+    const outerRailXBot = isLeft ? botB.xOuter - 16 : botB.xOuter + 16;
+    const innerRailXTop = isLeft ? topB.xInner + 8 : topB.xInner - 8;
+    const innerRailXBot = isLeft ? botB.xInner + 14 : botB.xInner - 14;
+
+    return (
+      <g key={side}>
+        {/* Translucent Golden-Jade Glaze letting the painted 3D steps breathe underneath */}
+        <polygon
+          points={`${topB.xOuter},${yTop} ${topB.xInner},${yTop} ${botB.xInner},${yBot} ${botB.xOuter},${yBot}`}
+          fill="url(#whiteJadeBody)"
+          opacity="0.34"
+        />
+
+        {/* Central Imperial Vermilion-and-Gold Ascension Carpet (丹陛鎏金登天御道) */}
+        {(() => {
+          const topMid = (topB.xOuter + topB.xInner) / 2;
+          const botMid = (botB.xOuter + botB.xInner) / 2;
+          const topHalf = Math.abs(topB.xInner - topB.xOuter) * 0.18;
+          const botHalf = Math.abs(botB.xInner - botB.xOuter) * 0.18;
+          return (
+            <g>
+              <polygon
+                points={`${topMid - topHalf},${yTop - 8} ${topMid + topHalf},${yTop - 8} ${
+                  botMid + botHalf
+                },${yBot} ${botMid - botHalf},${yBot}`}
+                fill="url(#imperialCarpet)"
+                opacity="0.86"
+              />
+              <line
+                x1={topMid - topHalf}
+                y1={yTop - 8}
+                x2={botMid - botHalf}
+                y2={yBot}
+                stroke="#ffe99e"
+                strokeWidth="2"
+              />
+              <line
+                x1={topMid + topHalf}
+                y1={yTop - 8}
+                x2={botMid + botHalf}
+                y2={yBot}
+                stroke="#ffe99e"
+                strokeWidth="2"
+              />
+            </g>
+          );
+        })()}
+
+        {/* 11 Foreshortened 3D Trapezoidal Stair Treads & Chiseled 24K Gold Risers */}
+        {PERSPECTIVE_FLIGHTS.map((flight, idx) => {
+          const curr = getXBounds(flight);
+          const prev = idx > 0 ? getXBounds(PERSPECTIVE_FLIGHTS[idx - 1]) : curr;
+          const yStepFront = flight.topPct * 6.8 + 40;
+          const yStepBack =
+            idx > 0 ? PERSPECTIVE_FLIGHTS[idx - 1].topPct * 6.8 + 48 : yStepFront - 16;
+          const minTierInFlight = Math.min(...flight.tiers);
+          const litByAscension = isCurrentSide && minTierInFlight <= activeTier;
+
+          const xLFront = isLeft ? curr.xOuter : curr.xInner;
+          const xRFront = isLeft ? curr.xInner : curr.xOuter;
+          const xLBack = isLeft ? prev.xOuter : prev.xInner;
+          const xRBack = isLeft ? prev.xInner : prev.xOuter;
+          const riserH = flight.riserPx;
+
+          return (
+            <g key={`${side}-step-${idx}`}>
+              {/* 3D Perspective Trapezoidal Top Tread */}
+              <polygon
+                points={`${xLBack},${yStepBack} ${xRBack},${yStepBack} ${xRFront},${yStepFront} ${xLFront},${yStepFront}`}
+                fill={litByAscension ? 'url(#litGoldTread)' : 'url(#jadeTread)'}
+                opacity={litByAscension ? 0.88 : 0.66}
+              />
+
+              {/* Bright White-Jade Step Nose Bevel */}
+              <line
+                x1={xLFront}
+                y1={yStepFront}
+                x2={xRFront}
+                y2={yStepFront}
+                stroke="#ffffff"
+                strokeWidth="2.4"
+              />
+
+              {/* Chiseled 3D 24K Molten-Gold Stair Riser (近厚远薄真实透视台阶立面) */}
+              <rect
+                x={xLFront}
+                y={yStepFront}
+                width={Math.max(10, xRFront - xLFront)}
+                height={riserH}
+                rx={2}
+                fill={litByAscension ? 'url(#activeGoldRiser)' : 'url(#goldRiser)'}
+                stroke="#9c640c"
+                strokeWidth="0.8"
+              />
+
+              {/* Deep Sculpted Step Cast-Shadow onto Lower Tread */}
+              <rect
+                x={xLFront + 3}
+                y={yStepFront + riserH}
+                width={Math.max(10, xRFront - xLFront - 6)}
+                height={Math.round(riserH * 0.62)}
+                fill="rgba(68, 30, 3, 0.44)"
+              />
+            </g>
+          );
+        })}
+
+        {/* Continuous Outer Carved White-Jade & Gold Balustrade Beam */}
+        <polygon
+          points={`${topB.xOuter},${yTop - 6} ${outerRailXTop},${yTop - 6} ${outerRailXBot},${yBot + 6} ${botB.xOuter},${yBot + 6}`}
+          fill="url(#balustradeJade)"
+          stroke="#c98e1e"
+          strokeWidth="1.4"
+        />
+
+        {/* Continuous Inner Carved White-Jade & Gold Balustrade Beam */}
+        <polygon
+          points={`${topB.xInner},${yTop - 6} ${innerRailXTop},${yTop - 6} ${innerRailXBot},${yBot + 6} ${botB.xInner},${yBot + 6}`}
+          fill="url(#balustradeJade)"
+          stroke="#c98e1e"
+          strokeWidth="1.4"
+        />
+
+        {/* Perspective-Scaled White-Jade Balustrade Posts & Glowing Celestial Lanterns */}
+        {PERSPECTIVE_FLIGHTS.map((flight, idx) => {
+          const b = getXBounds(flight);
+          const yPost = flight.topPct * 6.8 + 40;
+          const postScale = 0.68 + (idx / 10) * 0.62;
+          const hasLantern = idx === 0 || idx === 3 || idx === 6 || idx === 8 || idx === 10;
+
+          return [b.xOuter, b.xInner].map((px, pIdx) => (
+            <g
+              key={`${side}-post-${idx}-${pIdx}`}
+              transform={`translate(${px}, ${yPost}) scale(${postScale})`}
+            >
+              <rect
+                x={-4.5}
+                y={-17}
+                width={9}
+                height={21}
+                rx={2}
+                fill="#fffdf6"
+                stroke="#b87e19"
+                strokeWidth="1.2"
+              />
+              <circle
+                cx={0}
+                cy={-19}
+                r={4.4}
+                fill="url(#lanternFlame)"
+                stroke="#965e07"
+                strokeWidth="1"
+              />
+              {hasLantern && (
+                <circle
+                  cx={0}
+                  cy={-20}
+                  r={12}
+                  fill="url(#lanternHalo)"
+                  className="animate-ascend-pulse"
+                />
+              )}
+            </g>
+          ));
+        })}
+      </g>
+    );
+  };
+
+  return (
+    <svg
+      viewBox="0 0 1600 680"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-0 h-full w-full select-none"
+    >
+      <defs>
+        <linearGradient id="whiteJadeBody" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#fff7df" />
+          <stop offset="50%" stopColor="#f7e3b5" />
+          <stop offset="100%" stopColor="#ebcd8d" />
+        </linearGradient>
+
+        <linearGradient id="jadeTread" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#fffef9" />
+          <stop offset="100%" stopColor="#f0d69e" />
+        </linearGradient>
+
+        <linearGradient id="litGoldTread" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#ffd460" />
+        </linearGradient>
+
+        <linearGradient id="goldRiser" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#a66c0e" />
+          <stop offset="22%" stopColor="#ffe58f" />
+          <stop offset="50%" stopColor="#fff7d4" />
+          <stop offset="78%" stopColor="#ffe58f" />
+          <stop offset="100%" stopColor="#a66c0e" />
+        </linearGradient>
+
+        <linearGradient id="activeGoldRiser" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#cf7e0a" />
+          <stop offset="28%" stopColor="#fff2b0" />
+          <stop offset="50%" stopColor="#ffffff" />
+          <stop offset="72%" stopColor="#fff2b0" />
+          <stop offset="100%" stopColor="#cf7e0a" />
+        </linearGradient>
+
+        <linearGradient id="imperialCarpet" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#d93223" />
+          <stop offset="50%" stopColor="#ab1d12" />
+          <stop offset="100%" stopColor="#85130b" />
+        </linearGradient>
+
+        <linearGradient id="balustradeJade" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="52%" stopColor="#f5e6c4" />
+          <stop offset="100%" stopColor="#d9bd86" />
+        </linearGradient>
+
+        <radialGradient id="lanternFlame" cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="45%" stopColor="#ffe47a" />
+          <stop offset="100%" stopColor="#cf8512" />
+        </radialGradient>
+
+        <radialGradient id="lanternHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(255, 238, 160, 0.9)" />
+          <stop offset="55%" stopColor="rgba(255, 190, 62, 0.38)" />
+          <stop offset="100%" stopColor="rgba(255, 190, 62, 0)" />
+        </radialGradient>
+      </defs>
+
+      {renderRampGeometry('left')}
+      {renderRampGeometry('right')}
+    </svg>
+  );
+}
+
+/** Floating Imperial Cloud Crest Banner beside the Twin 33rd-Heaven Golden Palace Roofs */
+function HeavenStairwayCrest({
+  title,
+  subtitle,
+  align,
+}: {
+  title: string;
+  subtitle: string;
+  align: 'left' | 'right';
+}) {
+  return (
+    <div
+      className={`pointer-events-none absolute top-3 z-20 flex flex-col ${
+        align === 'left' ? 'left-[4%] items-start' : 'right-[4%] items-end'
+      }`}
+    >
+      <div className="relative flex items-center gap-2.5 rounded-2xl border-2 border-[#ffe799] bg-gradient-to-r from-[#8c1b12]/95 via-[#b8281c]/95 to-[#8c1b12]/95 px-4 py-1.5 shadow-[0_8px_24px_rgba(95,30,8,0.45),0_0_20px_rgba(255,216,110,0.45)]">
+        <Crown className="h-4 w-4 text-[#ffe89c]" />
+        <span className="font-calligraphy text-lg tracking-[0.2em] text-[#fff8e6] drop-shadow">
+          {title}
+        </span>
+        <span className="font-venue rounded-full bg-[#ffe89c]/20 px-2 py-0.5 text-[10.5px] font-bold text-[#ffe9a6]">
+          {subtitle}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function CelestialStaircaseView({
+  selectedShrine,
+  shrineCounts,
+  ccfddlMap = {},
+  onSelectShrine,
+  onEnterShrine,
+}: CelestialStaircaseViewProps) {
+  const [hovered, setHovered] = useState<Shrine | null>(null);
+  const activeInfo = hovered ?? selectedShrine;
+  const activeCount = shrineCounts[activeInfo.id] ?? activeInfo.baseIncense;
+
+  const renderDiagonalFlights = (shrines: Shrine[], side: 'left' | 'right') => {
+    const byTier = new Map(shrines.map((s) => [s.tier, s]));
+    const isLeft = side === 'left';
+
+    return PERSPECTIVE_FLIGHTS.map((flight) => {
+      const posStyle: React.CSSProperties = isLeft
+        ? {
+            left: `${flight.outerPct}%`,
+            width: `${flight.widthPct}%`,
+            top: `${flight.topPct}%`,
+          }
+        : {
+            right: `${flight.outerPct}%`,
+            width: `${flight.widthPct}%`,
+            top: `${flight.topPct}%`,
+          };
+
+      const isApex = flight.realm === 'apex';
+      const isGoldRealm = flight.realm === 'gold';
+      const isJadeGold = flight.realm === 'jade-gold';
+
+      return (
+        <div
+          key={`${side}-${flight.tiers.join('-')}`}
+          style={posStyle}
+          className="absolute z-20 flex items-center"
+        >
+          <div
+            className={`grid w-full gap-1.5 px-1.5 ${
+              flight.tiers.length === 1
+                ? 'grid-cols-1'
+                : flight.tiers.length === 2
+                  ? 'grid-cols-2'
+                  : flight.tiers.length === 3
+                    ? 'grid-cols-3'
+                    : 'grid-cols-4'
+            }`}
+          >
+            {flight.tiers.map((t) => {
+              const shrine = byTier.get(t);
+              if (!shrine) return null;
+              const active = shrine.id === activeInfo.id;
+
+              let cardStyle = '';
+              let badgeStyle = '';
+
+              if (active || isApex) {
+                cardStyle =
+                  'border-[#fff0a8] bg-gradient-to-b from-[#cf2d1f] via-[#a31d12] to-[#7a120a] text-[#fffdf5] shadow-[0_3px_0_#590b05,0_0_22px_rgba(255,216,102,0.88)] -translate-y-0.5';
+                badgeStyle = 'bg-[#ffe899] text-[#5c1208] shadow-sm';
+              } else if (isGoldRealm) {
+                cardStyle =
+                  'border-[#fff5c4] bg-gradient-to-b from-[#fff8db] via-[#f7d377] to-[#e3ab36] text-[#380e04] shadow-[0_3px_0_#a66d0e,0_6px_14px_rgba(110,60,6,0.34)] hover:brightness-105 hover:-translate-y-0.5';
+                badgeStyle = 'bg-[#9e1f15] text-[#fff8eb]';
+              } else if (isJadeGold) {
+                cardStyle =
+                  'border-[#f0c35e] bg-gradient-to-b from-[#fffdf4] via-[#fae7b9] to-[#edd08e] text-[#2e1005] shadow-[0_3px_0_#b57e1d,0_5px_12px_rgba(95,52,8,0.28)] hover:from-[#ffffff] hover:to-[#f7dc9c] hover:-translate-y-0.5';
+                badgeStyle = isLeft
+                  ? 'bg-[#8f2419] text-[#fff7e8]'
+                  : 'bg-[#146952] text-[#f2fff9]';
+              } else {
+                cardStyle =
+                  'border-[#e3b859] bg-gradient-to-b from-[#ffffff] via-[#fbf0d4] to-[#eedaa4] text-[#291005] shadow-[0_3.5px_0_#b37e22,0_6px_14px_rgba(82,44,6,0.28)] hover:from-[#ffffff] hover:to-[#fae6b6] hover:-translate-y-0.5';
+                badgeStyle = isLeft
+                  ? 'bg-[#7d2818]/92 text-[#fff6e6]'
+                  : 'bg-[#176650]/92 text-[#f2fff9]';
+              }
+
+              return (
+                <button
+                  key={shrine.id}
+                  type="button"
+                  onMouseEnter={() => {
+                    setHovered(shrine);
+                    onSelectShrine(shrine);
+                  }}
+                  onMouseLeave={() => setHovered(null)}
+                  onClick={() => onEnterShrine(shrine)}
+                  className={`group relative flex items-center justify-center gap-1 rounded-lg border-[1.5px] px-1 transition-all duration-150 cursor-pointer ${
+                    isApex ? 'py-1.5' : isGoldRealm ? 'py-1' : 'py-1'
+                  } ${cardStyle}`}
+                >
+                  <span className="pointer-events-none absolute inset-x-1.5 top-0 h-[1px] bg-white/85" />
+
+                  <span
+                    className={`font-venue shrink-0 rounded px-1 py-[0.5px] text-[9.5px] font-extrabold leading-tight ${badgeStyle}`}
+                  >
+                    {shrine.tier}
+                  </span>
+
+                  <span
+                    className={`font-venue truncate font-extrabold tracking-tight ${
+                      isApex
+                        ? 'text-[14px] sm:text-[14.5px]'
+                        : flight.tiers.length === 2
+                          ? 'text-[12px] sm:text-[12.5px]'
+                          : flight.tiers.length === 3
+                            ? 'text-[11.5px] sm:text-[12px]'
+                            : 'text-[11px] sm:text-[11.5px]'
+                    }`}
+                  >
+                    {shortDisplayName(shrine.name)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    });
+  };
+
+  return (
+    <div className="relative z-10 mx-auto w-full max-w-[1740px] px-2 sm:px-4">
+      {/* Desktop 3D Linear-Perspective Heaven-Ascension Stage */}
+      <div className="relative hidden h-[675px] w-full xl:block">
+        {/* Left & Right Floating Imperial Cloud Crests — Twin 33rd-Heaven Golden Palace Gates & Divine Light Beam 100% Unobstructed! */}
+        <HeavenStairwayCrest title="顶会天梯" subtitle="三十三重登天金阶" align="left" />
+        <HeavenStairwayCrest title="顶刊天梯" subtitle="三十三重登天金阶" align="right" />
+
+        {/* Continuous 3D Perspective White-Jade & Molten-Gold Twin Staircases SVG Architecture */}
+        <MonumentalStaircaseSVG
+          activeSide={activeInfo.ladder}
+          activeTier={activeInfo.tier}
+        />
+
+        {/* Cinema-Grade 60fps Helical Golden Light Ribbons, 3D Halo Rings & Borderless Gold-Foil Mantras */}
+        <DivineLightVFX
+          activeVenueName={shortDisplayName(activeInfo.name)}
+          activeTier={activeInfo.tier}
+        />
+
+        {/* LEFT 3D ASCENDING STAIRWAY: 33 Top Conferences */}
+        {renderDiagonalFlights(CONFERENCE_SHRINES, 'left')}
+
+        {/* RIGHT 3D ASCENDING STAIRWAY: 33 Top Journals */}
+        {renderDiagonalFlights(JOURNAL_SHRINES, 'right')}
+
+        {/* CENTER FOREGROUND WHITE-JADE DRAGON ALTAR: Grand Paper Incense Censer + Active ShrineJade Scroll */}
+        <div className="absolute bottom-1.5 left-1/2 z-30 flex w-[284px] -translate-x-1/2 flex-col items-center">
+          <button
+            type="button"
+            onClick={() => onEnterShrine(activeInfo)}
+            className="group relative flex flex-col items-center focus:outline-none cursor-pointer"
+            title={`点击万卷论文大香炉，立即步入【${activeInfo.name}】上香祈福`}
+          >
+            {/* Divine Golden Pillar Halo rising straight from the Censer into the 33rd Heaven */}
+            <div className="pointer-events-none absolute -top-10 h-44 w-44 rounded-full bg-radial from-[#fff2b2]/65 via-[#ffca58]/25 to-transparent blur-xl transition group-hover:scale-110" />
+
+            {/* Wispy Golden Incense Smoke Puffs */}
+            <div className="pointer-events-none absolute -top-9 flex gap-3">
+              <span
+                className="h-5 w-5 rounded-full bg-[#fff8dc]/55 blur-sm animate-smoke-drift"
+                style={{ animationDelay: '0s' }}
+              />
+              <span
+                className="h-6 w-6 rounded-full bg-[#fff4c8]/65 blur-sm animate-smoke-drift"
+                style={{ animationDelay: '1.1s' }}
+              />
+              <span
+                className="h-5 w-5 rounded-full bg-[#fff8dc]/55 blur-sm animate-smoke-drift"
+                style={{ animationDelay: '2.2s' }}
+              />
+            </div>
+
+            {/* 3 Burning Mountain-Shaped Golden Incense Sticks (中间高、两边低) */}
+            <div className="relative z-10 -mb-8 flex items-end justify-center gap-2.5">
+              <div className="flex flex-col items-center">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#ff6a1a] shadow-[0_0_8px_#ff8c38]" />
+                <span className="h-8 w-[2.5px] bg-gradient-to-b from-[#fff0b3] to-[#9e221b]" />
+              </div>
+              <div className="flex flex-col items-center">
+                <span className="h-2 w-2 rounded-full bg-[#ff7b24] shadow-[0_0_10px_#ffa248]" />
+                <span className="h-11 w-[3px] bg-gradient-to-b from-[#fff7d1] to-[#9e221b]" />
+              </div>
+              <div className="flex flex-col items-center">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#ff6a1a] shadow-[0_0_8px_#ff8c38]" />
+                <span className="h-8 w-[2.5px] bg-gradient-to-b from-[#fff0b3] to-[#9e221b]" />
+              </div>
+            </div>
+
+            <img
+              src={`${import.meta.env.BASE_URL}censer-bronze.png`}
+              alt="万卷论文大香炉"
+              draggable={false}
+              className="relative z-20 h-36 w-36 object-contain drop-shadow-[0_14px_20px_rgba(52,24,4,0.65)] transition duration-200 group-hover:scale-105"
+            />
+
+            <div className="relative z-30 -mt-2.5 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#ffe899] bg-gradient-to-r from-[#8c1b12] via-[#bd281c] to-[#8c1b12] px-4 py-1 text-xs font-extrabold text-[#fff9e8] shadow-[0_6px_18px_rgba(95,22,12,0.55)] transition group-hover:brightness-110">
+              <Flame className="h-3.5 w-3.5 text-[#ffe899]" />
+              <span>万卷论文大香炉 · 步入上香</span>
+            </div>
+          </button>
+
+          {/* Compact White-Jade & Gold Active Shrine Plaque resting cleanly on the Foreground Altar */}
+          <div className="mt-1.5 w-full rounded-xl border border-[#e8bc5a] bg-gradient-to-b from-[#fffdf7]/96 to-[#f5e3b8]/96 px-3 py-1.5 text-center shadow-[0_6px_18px_rgba(78,40,6,0.28)]">
+            <div className="font-venue flex items-center justify-center gap-1.5 text-[11.5px] font-extrabold text-[#381205]">
+              <span className="rounded bg-[#a82218] px-1.5 py-0.5 text-[10px] text-[#fff8eb]">
+                {activeInfo.ladder === 'conference' ? '顶会' : '顶刊'}·第{activeInfo.tier}重
+              </span>
+              <span className="truncate">{shortDisplayName(activeInfo.name)}</span>
+              <span className="shrink-0 text-[#9e5810]">· 香火 {activeCount.toLocaleString()}</span>
+            </div>
+            <p className="mt-0.5 truncate text-[10.5px] font-medium text-[#693610]">
+              {formatCcfddlCountdown(ccfddlMap[activeInfo.id]) ?? activeInfo.blessing}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Responsive Mobile / Tablet Stacked Ascending Staircases (< 1280px) */}
+      <div className="space-y-5 pt-2 pb-6 xl:hidden">
+        {[
+          { title: '顶会天梯', subtitle: '三十三重登天金阶', list: CONFERENCE_SHRINES, side: 'left' as const },
+          { title: '顶刊天梯', subtitle: '三十三重登天金阶', list: JOURNAL_SHRINES, side: 'right' as const },
+        ].map(({ title, subtitle, list, side }) => {
+          const byTier = new Map(list.map((s) => [s.tier, s]));
+          return (
+            <div
+              key={title}
+              className="rounded-2xl border border-[#ffe494]/60 bg-[#3d1f0b]/65 p-3 backdrop-blur-md"
+            >
+              <div className="mb-2.5 flex items-center justify-center gap-2">
+                <Crown className="h-4 w-4 text-[#ffe89c]" />
+                <span className="font-calligraphy text-lg text-[#fff6e0]">{title}</span>
+                <span className="font-venue text-xs text-[#f2cf83]">{subtitle}</span>
+              </div>
+              <div className="flex flex-col items-center gap-1.5">
+                {PERSPECTIVE_FLIGHTS.map((flight, idx) => (
+                  <div
+                    key={`${side}-m-${idx}`}
+                    style={{ width: `${54 + idx * 4.6}%` }}
+                    className={`grid gap-1 ${
+                      flight.tiers.length === 1
+                        ? 'grid-cols-1'
+                        : flight.tiers.length === 2
+                          ? 'grid-cols-2'
+                          : flight.tiers.length === 3
+                            ? 'grid-cols-3'
+                            : 'grid-cols-4'
+                    }`}
+                  >
+                    {flight.tiers.map((t) => {
+                      const s = byTier.get(t);
+                      if (!s) return null;
+                      const active = s.id === activeInfo.id;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => onEnterShrine(s)}
+                          className={`font-venue truncate rounded-md border px-1.5 py-1 text-[11px] font-extrabold ${
+                            active || flight.realm === 'apex'
+                              ? 'border-[#ffe899] bg-[#b52519] text-[#fff9eb]'
+                              : 'border-[#e6bc5c] bg-[#fbf0d4] text-[#2c1005]'
+                          }`}
+                        >
+                          {s.tier} · {shortDisplayName(s.name)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

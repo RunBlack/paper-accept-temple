@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Runtime local sync state (auto-seeded by server/index.mjs)
+data/temple-state.json
+
+# Tauri Rust build artifacts
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Environment & OS files
+.env
+.env.local
+.env.*.local
+.DS_Store
+Thumbs.db
+*.log
