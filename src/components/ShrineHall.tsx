@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Flame, Clock, Send, Compass, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
-import { getShrineWishes, INCENSE_TIERS, SHRINES } from '../data/shrines';
-import { formatCcfddlCountdown, type CcfddlConference } from '../lib/ccfddl';
+import { getShrineWishes, INCENSE_TIERS, CONFERENCE_SHRINES, JOURNAL_SHRINES } from '../data/shrines';
+import {
+  formatCcfddlCountdown,
+  getConferenceRankTag,
+  getShortDdlBadge,
+  getSortedConferenceShrines,
+  type CcfddlConference,
+} from '../lib/ccfddl';
 import { soundEngine } from '../lib/sound';
 import { IncenseCenser3D } from './IncenseCenser3D';
 import type { IncenseTierId, Shrine, WishRecord } from '../types';
@@ -271,22 +277,38 @@ export function ShrineHall({
           }}
           className="shrine-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto pb-1.5 pt-0.5"
         >
-          {SHRINES.filter((s) => s.ladder === selectedShrine.ladder)
-            .sort((a, b) => b.tier - a.tier)
-            .map((shrine) => {
+          {(selectedShrine.ladder === 'conference'
+            ? getSortedConferenceShrines(CONFERENCE_SHRINES, ccfddlMap)
+            : [...JOURNAL_SHRINES].sort((a, b) => b.tier - a.tier)
+          ).map((shrine) => {
               const active = shrine.id === selectedShrine.id;
+              const isConf = shrine.ladder === 'conference' && shrine.tier < 33;
+              const ddl = isConf ? getShortDdlBadge(ccfddlMap[shrine.id]) : null;
               return (
                 <button
                   key={shrine.id}
                   type="button"
                   onClick={() => onSelectShrine(shrine)}
-                  className={`font-venue shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  className={`font-venue inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                     active
                       ? 'bg-gradient-to-r from-[#c83e37] to-[#9c2822] text-[#fff8e8] shadow'
                       : 'text-[#e6d5b8] hover:bg-[#ffe28a]/12 hover:text-[#ffea9e]'
                   }`}
                 >
-                  {shrine.tier}重 · {shrine.name}
+                  <span>
+                    {isConf ? `CCF-${getConferenceRankTag(shrine)}` : `${shrine.tier}重`} · {shrine.name}
+                  </span>
+                  {ddl && (
+                    <span
+                      className={`rounded px-1 py-0.2 text-[10px] font-bold ${
+                        ddl.status === 'urgent'
+                          ? 'bg-[#e03528] text-white'
+                          : 'bg-white/12 text-[#ffe699]'
+                      }`}
+                    >
+                      {ddl.label}
+                    </span>
+                  )}
                 </button>
               );
             })}

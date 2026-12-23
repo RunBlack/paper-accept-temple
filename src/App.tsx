@@ -296,6 +296,7 @@ export default function App() {
               selectedShrine={selectedShrine}
               onSelectShrine={setSelectedShrine}
               onBackToCourtyard={() => switchTab('courtyard')}
+              ccfddlMap={ccfddlMap}
               onMeritEarned={handleMeritEarned}
             />
           )}

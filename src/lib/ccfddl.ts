@@ -1,3 +1,5 @@
+import type { Shrine } from '../types';
+
 export interface CcfddlConference {
   shortName: string;
   type: string;
@@ -18,6 +20,12 @@ export interface CcfddlSnapshot {
   syncedAt: string;
   count: number;
   conferences: CcfddlConference[];
+}
+
+export interface ShortDdlBadge {
+  label: string;       // e.g. '今日', '9d', '42d', '审'
+  status: 'urgent' | 'open' | 'closed';
+  daysLeft: number | null;
 }
 
 /** Exact mapping from Accept 寺 Conference Shrine IDs to ccfddl.top `shortName` entries */
@@ -98,7 +106,6 @@ export async function fetchCcfddlMap(): Promise<Record<string, CcfddlConference>
     byName.set(key, arr);
   }
 
-  /** Pick the best upcoming conference record (soonest future deadline first; otherwise most recent deadline) */
   const pickBest = (candidates: CcfddlConference[]): CcfddlConference | undefined => {
     if (candidates.length === 0) return undefined;
     const upcoming = candidates
@@ -130,7 +137,6 @@ export async function fetchCcfddlMap(): Promise<Record<string, CcfddlConference>
     }
   }
 
-  // Tier 1 CCF-C Hall: surface the next upcoming hot CCF-C AI/CV/DM conference from ccfddl.top!
   const ccfCMatches = payload.conferences.filter(
     (c) => c.ccfRank === 'C' && ['AI', 'CG', 'DB', 'NW'].includes(c.type),
   );
@@ -140,6 +146,87 @@ export async function fetchCcfddlMap(): Promise<Record<string, CcfddlConference>
   }
 
   return result;
+}
+
+/** Get CCF rank tag ('A' | 'B' | 'C' | '顶') for a conference shrine */
+export function getConferenceRankTag(shrine: Shrine): 'A' | 'B' | 'C' | '顶' {
+  if (shrine.tier === 33) return '顶';
+  if (shrine.tier >= 13) return 'A';
+  if (shrine.tier >= 2) return 'B';
+  return 'C';
+}
+
+/** Compute compact countdown badge for staircase plaques (e.g. '今日', '9d', '42d', '审') */
+export function getShortDdlBadge(conf?: CcfddlConference): ShortDdlBadge | null {
+  if (!conf || !conf.deadlineIso) return null;
+  const diffMs = new Date(conf.deadlineIso).getTime() - Date.now();
+  if (diffMs <= 0) {
+    return { label: '审', status: 'closed', daysLeft: null };
+  }
+  const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  if (days <= 1) {
+    return { label: '今日', status: 'urgent', daysLeft: 1 };
+  }
+  return {
+    label: `${days}d`,
+    status: days <= 30 ? 'urgent' : 'open',
+    daysLeft: days,
+  };
+}
+
+/**
+ * Compute chronological sort key for conferences within the same rank zone (CCF-A or CCF-B):
+ * 1. Confirmed open upcoming deadlines (`diff > 0`) come FIRST, sorted ascending (`soonest DDL at the very top!`).
+ * 2. Past-deadline / In-review conferences (`diff <= 0`) come next, sorted by their upcoming annual month-day cycle from today!
+ */
+export function getDeadlineSortScore(
+  shrine: Shrine,
+  ccfddlMap: Record<string, CcfddlConference>,
+): number {
+  const conf = ccfddlMap[shrine.id];
+  const now = new Date();
+  const nowMs = now.getTime();
+
+  const iso = conf?.deadlineIso ?? shrine.nextDeadline ?? null;
+  if (!iso) return 9e15 - shrine.tier;
+
+  const target = new Date(iso);
+  const diff = target.getTime() - nowMs;
+  if (diff > 0) {
+    // Active open deadline: smaller diff -> smaller score -> placed FIRST (at the top)!
+    return diff;
+  }
+
+  // Closed / in-review: project month-day onto next rolling 12-month window so next-to-open cycles appear earlier!
+  const curMonthDay = (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
+  const confMonthDay = (target.getUTCMonth() + 1) * 100 + target.getUTCDate();
+  const cycleOffset =
+    confMonthDay >= curMonthDay ? confMonthDay - curMonthDay : 1200 + confMonthDay - curMonthDay;
+
+  return 5e13 + cycleOffset * 1e6 - shrine.tier;
+}
+
+/**
+ * Order all 33 Conference Shrines into top-to-bottom, left-to-right staircase display slots:
+ * - Apex: Tier 33 (`Best Paper 凌霄殿`)
+ * - CCF-A Zone (20 conferences, Flights 1..7): sorted with SOONEST upcoming deadline at the TOP!
+ * - CCF-B Zone (11 conferences, Flights 8..10): sorted with SOONEST upcoming deadline at the TOP!
+ * - Base: Tier 1 (`CCF-C 综合护法殿`) at the bottom-most anchor slot.
+ */
+export function getSortedConferenceShrines(
+  conferences: Shrine[],
+  ccfddlMap: Record<string, CcfddlConference>,
+): Shrine[] {
+  const apex = conferences.filter((s) => s.tier === 33);
+  const ccfA = conferences
+    .filter((s) => s.tier >= 13 && s.tier <= 32)
+    .sort((a, b) => getDeadlineSortScore(a, ccfddlMap) - getDeadlineSortScore(b, ccfddlMap));
+  const ccfB = conferences
+    .filter((s) => s.tier >= 2 && s.tier <= 12)
+    .sort((a, b) => getDeadlineSortScore(a, ccfddlMap) - getDeadlineSortScore(b, ccfddlMap));
+  const ccfC = conferences.filter((s) => s.tier === 1);
+
+  return [...apex, ...ccfA, ...ccfB, ...ccfC];
 }
 
 /** Format human-friendly CCFDDL countdown text */

@@ -14,10 +14,24 @@ export function parseCcfddlDeadlineToIso(deadlineStr, tzStr) {
 
   let offsetHours = -12; // default AoE
   const tz = (tzStr || 'AoE').trim().toUpperCase();
-  if (tz === 'AOE') {
-    offsetHours = -12;
-  } else if (tz === 'UTC' || tz === 'GMT') {
-    offsetHours = 0;
+  const NAMED_TZ = {
+    AOE: -12,
+    UTC: 0,
+    GMT: 0,
+    PT: -8,
+    PST: -8,
+    PDT: -7,
+    ET: -5,
+    EST: -5,
+    EDT: -4,
+    CT: -6,
+    CST: 8,
+    CET: 1,
+    CEST: 2,
+    JST: 9,
+  };
+  if (tz in NAMED_TZ) {
+    offsetHours = NAMED_TZ[tz];
   } else {
     const tzm = /^UTC([+-]\d{1,2})(?::?(\d{2}))?$/.exec(tz);
     if (tzm) {

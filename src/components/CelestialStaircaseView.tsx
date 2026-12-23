@@ -1,7 +1,13 @@
-import { useState } from 'react';
-import { Flame, Crown } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Flame, Crown, Clock, Layers } from 'lucide-react';
 import { CONFERENCE_SHRINES, JOURNAL_SHRINES } from '../data/shrines';
-import { formatCcfddlCountdown, type CcfddlConference } from '../lib/ccfddl';
+import {
+  formatCcfddlCountdown,
+  getConferenceRankTag,
+  getShortDdlBadge,
+  getSortedConferenceShrines,
+  type CcfddlConference,
+} from '../lib/ccfddl';
 import { DivineLightVFX } from './DivineLightVFX';
 import type { Shrine } from '../types';
 
@@ -13,25 +19,22 @@ interface CelestialStaircaseViewProps {
   onEnterShrine: (shrine: Shrine) => void;
 }
 
+type ConfSortMode = 'ddl' | 'classic';
+
 interface StairFlightSpec {
   tiers: number[];
-  /** Distance from outer screen edge (%) — sweeps strongly inward along the real 3D staircase angle */
   outerPct: number;
-  /** Width of this step (%) — foreshortens with 3D depth while leaving the center White-Jade Altar 100% open */
   widthPct: number;
-  /** Harmonic 3D perspective vertical pitch (%) — wider step depth in foreground, compressing toward the 33rd-Heaven Gate */
   topPct: number;
-  /** 3D physical golden step riser thickness (px) — foreshortens from 12px at foreground foot to 7px at summit */
   riserPx: number;
   realm: 'apex' | 'gold' | 'jade-gold' | 'jade';
 }
 
 /**
- * 11 Harmonic 3D Linear-Perspective Flights ascending diagonally from the foreground White-Jade Plaza
- * right up to the glowing doorway threshold of the Twin 33rd-Heaven Vermilion-Gold Palace Gates!
- * - Outer edge sweeps: 0.8% -> 24.8% (+24.0% strong diagonal 3D convergence!)
- * - Inner edge sweeps: 35.4% -> 45.4% (+10.0% diagonal inward convergence, leaving 29.2% = ~467px open at the bottom altar!)
- * - Vertical pitch foreshortens harmonically: 9.0% in foreground -> 6.3% near summit!
+ * 11 Harmonic 3D Linear-Perspective Flights:
+ * - Flight 0 (1 slot):   Tier 33 Summit (`凌霄金榜 · Best Paper 殿` / `Nature · Science · Cell`)
+ * - Flights 1..7 (2+2+3+3+3+3+4 = 20 slots): Exact 20 CCF-A Conferences!
+ * - Flights 8..10 (4+4+4 = 12 slots):        Exact 11 CCF-B Conferences + 1 CCF-C Hall!
  */
 const PERSPECTIVE_FLIGHTS: StairFlightSpec[] = [
   { tiers: [33],             outerPct: 24.8, widthPct: 20.6, topPct: 15.2, riserPx: 8,  realm: 'apex' },
@@ -53,7 +56,7 @@ function shortDisplayName(name: string): string {
     .replace('太清珠峰 · CNS 正刊殿', 'Nature · Science · Cell')
     .replace('Nature / Science 顶级子刊', 'Nature · Sci 子刊')
     .replace('CCF-C 综合护法殿', 'CCF-C 总殿')
-    .replace('USENIX Security / NDSS', 'USENIX · NDSS')
+    .replace('USENIX Security / NDSS', 'USENIX')
     .replace('IEEE S&P / ACM CCS', 'S&P · CCS')
     .replace('MobiCom / INFOCOM', 'MobiCom')
     .replace('SIGCOMM / NSDI', 'SIGCOMM')
@@ -64,21 +67,19 @@ function shortDisplayName(name: string): string {
     .replace('Neural Networks', 'Neural Net.')
     .replace('Neurocomputing', 'Neurocomp.')
     .replace('长明催审专殿', '催审护法殿')
+    .replace('ICDM / SDM', 'ICDM/SDM')
+    .replace('OSDI / SOSP', 'OSDI/SOSP')
+    .replace('ECML-PKDD', 'ECML')
     .replace('WWW (WebConf)', 'WWW');
 }
 
-/**
- * 3D Perspective Monumental White-Jade & Molten-Gold Staircase SVG Architecture
- * Uses translucent golden-jade glaze so the painted 3D dragon balustrades & shaded stairs fuse seamlessly,
- * while rendering crisp 3D trapezoidal treads, chiseled 24K gold risers, cast step shadows,
- * central crimson-gold Imperial Ascension Carpet (丹陛登天御道), and glowing golden lanterns!
- */
+/** 3D Perspective Monumental White-Jade & Molten-Gold Staircase SVG Architecture */
 function MonumentalStaircaseSVG({
   activeSide,
-  activeTier,
+  activeFlightIdx,
 }: {
   activeSide: 'conference' | 'journal';
-  activeTier: number;
+  activeFlightIdx: number;
 }) {
   const renderRampGeometry = (side: 'left' | 'right') => {
     const isLeft = side === 'left';
@@ -109,14 +110,13 @@ function MonumentalStaircaseSVG({
 
     return (
       <g key={side}>
-        {/* Translucent Golden-Jade Glaze letting the painted 3D steps breathe underneath */}
         <polygon
           points={`${topB.xOuter},${yTop} ${topB.xInner},${yTop} ${botB.xInner},${yBot} ${botB.xOuter},${yBot}`}
           fill="url(#whiteJadeBody)"
           opacity="0.34"
         />
 
-        {/* Central Imperial Vermilion-and-Gold Ascension Carpet (丹陛鎏金登天御道) */}
+        {/* Central Imperial Vermilion-and-Gold Ascension Carpet */}
         {(() => {
           const topMid = (topB.xOuter + topB.xInner) / 2;
           const botMid = (botB.xOuter + botB.xInner) / 2;
@@ -158,8 +158,8 @@ function MonumentalStaircaseSVG({
           const yStepFront = flight.topPct * 6.8 + 40;
           const yStepBack =
             idx > 0 ? PERSPECTIVE_FLIGHTS[idx - 1].topPct * 6.8 + 48 : yStepFront - 16;
-          const minTierInFlight = Math.min(...flight.tiers);
-          const litByAscension = isCurrentSide && minTierInFlight <= activeTier;
+          // idx 10 is bottom step, idx 0 is summit: light all steps from bottom up to activeFlightIdx!
+          const litByAscension = isCurrentSide && idx >= activeFlightIdx;
 
           const xLFront = isLeft ? curr.xOuter : curr.xInner;
           const xRFront = isLeft ? curr.xInner : curr.xOuter;
@@ -169,14 +169,12 @@ function MonumentalStaircaseSVG({
 
           return (
             <g key={`${side}-step-${idx}`}>
-              {/* 3D Perspective Trapezoidal Top Tread */}
               <polygon
                 points={`${xLBack},${yStepBack} ${xRBack},${yStepBack} ${xRFront},${yStepFront} ${xLFront},${yStepFront}`}
                 fill={litByAscension ? 'url(#litGoldTread)' : 'url(#jadeTread)'}
                 opacity={litByAscension ? 0.88 : 0.66}
               />
 
-              {/* Bright White-Jade Step Nose Bevel */}
               <line
                 x1={xLFront}
                 y1={yStepFront}
@@ -186,7 +184,6 @@ function MonumentalStaircaseSVG({
                 strokeWidth="2.4"
               />
 
-              {/* Chiseled 3D 24K Molten-Gold Stair Riser (近厚远薄真实透视台阶立面) */}
               <rect
                 x={xLFront}
                 y={yStepFront}
@@ -198,7 +195,6 @@ function MonumentalStaircaseSVG({
                 strokeWidth="0.8"
               />
 
-              {/* Deep Sculpted Step Cast-Shadow onto Lower Tread */}
               <rect
                 x={xLFront + 3}
                 y={yStepFront + riserH}
@@ -210,7 +206,6 @@ function MonumentalStaircaseSVG({
           );
         })}
 
-        {/* Continuous Outer Carved White-Jade & Gold Balustrade Beam */}
         <polygon
           points={`${topB.xOuter},${yTop - 6} ${outerRailXTop},${yTop - 6} ${outerRailXBot},${yBot + 6} ${botB.xOuter},${yBot + 6}`}
           fill="url(#balustradeJade)"
@@ -218,7 +213,6 @@ function MonumentalStaircaseSVG({
           strokeWidth="1.4"
         />
 
-        {/* Continuous Inner Carved White-Jade & Gold Balustrade Beam */}
         <polygon
           points={`${topB.xInner},${yTop - 6} ${innerRailXTop},${yTop - 6} ${innerRailXBot},${yBot + 6} ${botB.xInner},${yBot + 6}`}
           fill="url(#balustradeJade)"
@@ -226,12 +220,11 @@ function MonumentalStaircaseSVG({
           strokeWidth="1.4"
         />
 
-        {/* Perspective-Scaled White-Jade Balustrade Posts & Glowing Celestial Lanterns */}
         {PERSPECTIVE_FLIGHTS.map((flight, idx) => {
           const b = getXBounds(flight);
           const yPost = flight.topPct * 6.8 + 40;
           const postScale = 0.68 + (idx / 10) * 0.62;
-          const hasLantern = idx === 0 || idx === 3 || idx === 6 || idx === 8 || idx === 10;
+          const hasLantern = idx === 0 || idx === 3 || idx === 7 || idx === 8 || idx === 10;
 
           return [b.xOuter, b.xInner].map((px, pIdx) => (
             <g
@@ -347,15 +340,19 @@ function HeavenStairwayCrest({
   title,
   subtitle,
   align,
+  confSortMode,
+  onToggleConfSort,
 }: {
   title: string;
   subtitle: string;
   align: 'left' | 'right';
+  confSortMode?: ConfSortMode;
+  onToggleConfSort?: (mode: ConfSortMode) => void;
 }) {
   return (
     <div
-      className={`pointer-events-none absolute top-3 z-20 flex flex-col ${
-        align === 'left' ? 'left-[4%] items-start' : 'right-[4%] items-end'
+      className={`absolute top-2.5 z-30 flex flex-col gap-1.5 ${
+        align === 'left' ? 'left-[3.2%] items-start' : 'right-[3.2%] items-end pointer-events-none'
       }`}
     >
       <div className="relative flex items-center gap-2.5 rounded-2xl border-2 border-[#ffe799] bg-gradient-to-r from-[#8c1b12]/95 via-[#b8281c]/95 to-[#8c1b12]/95 px-4 py-1.5 shadow-[0_8px_24px_rgba(95,30,8,0.45),0_0_20px_rgba(255,216,110,0.45)]">
@@ -367,6 +364,43 @@ function HeavenStairwayCrest({
           {subtitle}
         </span>
       </div>
+
+      {/* Interactive Conference Sort Toggle: "A/B分级·截稿序" (default) <-> "经典重天" */}
+      {align === 'left' && confSortMode && onToggleConfSort && (
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex rounded-xl border border-[#ffe494]/70 bg-[#421809]/90 p-0.5 text-[11px] shadow-lg backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => onToggleConfSort('ddl')}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-0.5 font-bold transition cursor-pointer ${
+                confSortMode === 'ddl'
+                  ? 'bg-gradient-to-r from-[#c92f22] to-[#9c1d13] text-[#fff9eb] shadow'
+                  : 'text-[#e3c89b] hover:text-white'
+              }`}
+            >
+              <Clock className="h-3 w-3" />
+              <span>A/B分级·急投序</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleConfSort('classic')}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-0.5 font-bold transition cursor-pointer ${
+                confSortMode === 'classic'
+                  ? 'bg-gradient-to-r from-[#c92f22] to-[#9c1d13] text-[#fff9eb] shadow'
+                  : 'text-[#e3c89b] hover:text-white'
+              }`}
+            >
+              <Layers className="h-3 w-3" />
+              <span>经典重天</span>
+            </button>
+          </div>
+          {confSortMode === 'ddl' && (
+            <span className="rounded-lg border border-[#ffe494]/55 bg-[#4d1b0a]/82 px-2 py-0.5 text-[10px] font-semibold text-[#ffeab0] shadow">
+              红标≤30天 · 审=审稿中
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -379,14 +413,54 @@ export function CelestialStaircaseView({
   onEnterShrine,
 }: CelestialStaircaseViewProps) {
   const [hovered, setHovered] = useState<Shrine | null>(null);
+  const [confSortMode, setConfSortMode] = useState<ConfSortMode>('ddl');
+
   const activeInfo = hovered ?? selectedShrine;
   const activeCount = shrineCounts[activeInfo.id] ?? activeInfo.baseIncense;
 
-  const renderDiagonalFlights = (shrines: Shrine[], side: 'left' | 'right') => {
-    const byTier = new Map(shrines.map((s) => [s.tier, s]));
-    const isLeft = side === 'left';
+  /**
+   * Build exact 11-flight arrays (`Shrine[][]`) for Left (Conferences) and Right (Journals):
+   * - In `'ddl'` mode on Left:
+   *   Flight 0:  `Best Paper 凌霄殿`
+   *   Flights 1..7 (20 slots): All 20 CCF-A conferences sorted with SOONEST upcoming DDL at Top-Left!
+   *   Flights 8..10 (12 slots): All 11 CCF-B conferences sorted with SOONEST upcoming DDL at Top-Left + `CCF-C 总殿` at bottom anchor!
+   */
+  const leftFlightShrines = useMemo(() => {
+    if (confSortMode === 'classic') {
+      const byTier = new Map(CONFERENCE_SHRINES.map((s) => [s.tier, s]));
+      return PERSPECTIVE_FLIGHTS.map((f) =>
+        f.tiers.map((t) => byTier.get(t)).filter((s): s is Shrine => Boolean(s)),
+      );
+    }
+    const sorted33 = getSortedConferenceShrines(CONFERENCE_SHRINES, ccfddlMap);
+    let cursor = 0;
+    return PERSPECTIVE_FLIGHTS.map((f) => {
+      const slice = sorted33.slice(cursor, cursor + f.tiers.length);
+      cursor += f.tiers.length;
+      return slice;
+    });
+  }, [confSortMode, ccfddlMap]);
 
-    return PERSPECTIVE_FLIGHTS.map((flight) => {
+  const rightFlightShrines = useMemo(() => {
+    const byTier = new Map(JOURNAL_SHRINES.map((s) => [s.tier, s]));
+    return PERSPECTIVE_FLIGHTS.map((f) =>
+      f.tiers.map((t) => byTier.get(t)).filter((s): s is Shrine => Boolean(s)),
+    );
+  }, []);
+
+  // Determine which flight index (0..10) holds `activeInfo` so golden ascension step illumination matches exact visual position!
+  const activeFlightIdx = useMemo(() => {
+    const pool = activeInfo.ladder === 'conference' ? leftFlightShrines : rightFlightShrines;
+    const found = pool.findIndex((row) => row.some((s) => s.id === activeInfo.id));
+    return found >= 0 ? found : 1;
+  }, [activeInfo, leftFlightShrines, rightFlightShrines]);
+
+  const renderDiagonalFlights = (flightRows: Shrine[][], side: 'left' | 'right') => {
+    const isLeft = side === 'left';
+    const isDdlConf = isLeft && confSortMode === 'ddl';
+
+    return PERSPECTIVE_FLIGHTS.map((flight, flightIdx) => {
+      const rowShrines = flightRows[flightIdx] ?? [];
       const posStyle: React.CSSProperties = isLeft
         ? {
             left: `${flight.outerPct}%`,
@@ -399,16 +473,37 @@ export function CelestialStaircaseView({
             top: `${flight.topPct}%`,
           };
 
-      const isApex = flight.realm === 'apex';
-      const isGoldRealm = flight.realm === 'gold';
-      const isJadeGold = flight.realm === 'jade-gold';
+      const isApex = flightIdx === 0;
+      // In DDL mode on Left: Flights 1..7 are CCF-A (warm imperial gold-jade), Flights 8..10 are CCF-B (pearl white-jade)
+      const isCcfAZone = isLeft && flightIdx >= 1 && flightIdx <= 7;
+      const isGoldRealm = isDdlConf ? flightIdx >= 1 && flightIdx <= 4 : flight.realm === 'gold';
+      const isJadeGold = isDdlConf ? isCcfAZone && flightIdx >= 5 : flight.realm === 'jade-gold';
 
       return (
         <div
-          key={`${side}-${flight.tiers.join('-')}`}
+          key={`${side}-flight-${flightIdx}`}
           style={posStyle}
           className="absolute z-20 flex items-center"
         >
+          {/* Floating CCF-A / CCF-B Zone Seal Markers outside the Left Outer Balustrade */}
+          {isDdlConf && flightIdx === 1 && (
+            <div className="pointer-events-none absolute -left-[84px] top-1/2 -translate-y-1/2">
+              <div className="flex items-center gap-1 rounded-full border border-[#ffe899] bg-gradient-to-r from-[#9e1d13] to-[#c72d20] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#fff8eb] shadow-[0_4px_12px_rgba(120,22,12,0.5)]">
+                <span>CCF-A</span>
+                <span className="text-[#ffe696]">急↓</span>
+              </div>
+            </div>
+          )}
+
+          {isDdlConf && flightIdx === 8 && (
+            <div className="pointer-events-none absolute -left-[74px] top-1/2 -translate-y-1/2">
+              <div className="flex items-center gap-1 rounded-full border border-[#9ef0d2] bg-gradient-to-r from-[#125e49] to-[#1a7d62] px-2 py-0.5 text-[10px] font-extrabold text-[#f2fff9] shadow-[0_4px_12px_rgba(12,72,54,0.5)]">
+                <span>CCF-B</span>
+                <span className="text-[#ffe899]">急↓</span>
+              </div>
+            </div>
+          )}
+
           <div
             className={`grid w-full gap-1.5 px-1.5 ${
               flight.tiers.length === 1
@@ -420,10 +515,10 @@ export function CelestialStaircaseView({
                     : 'grid-cols-4'
             }`}
           >
-            {flight.tiers.map((t) => {
-              const shrine = byTier.get(t);
-              if (!shrine) return null;
+            {rowShrines.map((shrine) => {
               const active = shrine.id === activeInfo.id;
+              const rankTag = getConferenceRankTag(shrine);
+              const ddlBadge = isDdlConf ? getShortDdlBadge(ccfddlMap[shrine.id]) : null;
 
               let cardStyle = '';
               let badgeStyle = '';
@@ -440,14 +535,18 @@ export function CelestialStaircaseView({
                 cardStyle =
                   'border-[#f0c35e] bg-gradient-to-b from-[#fffdf4] via-[#fae7b9] to-[#edd08e] text-[#2e1005] shadow-[0_3px_0_#b57e1d,0_5px_12px_rgba(95,52,8,0.28)] hover:from-[#ffffff] hover:to-[#f7dc9c] hover:-translate-y-0.5';
                 badgeStyle = isLeft
-                  ? 'bg-[#8f2419] text-[#fff7e8]'
+                  ? 'bg-[#9e1f15] text-[#fff7e8]'
                   : 'bg-[#146952] text-[#f2fff9]';
               } else {
                 cardStyle =
                   'border-[#e3b859] bg-gradient-to-b from-[#ffffff] via-[#fbf0d4] to-[#eedaa4] text-[#291005] shadow-[0_3.5px_0_#b37e22,0_6px_14px_rgba(82,44,6,0.28)] hover:from-[#ffffff] hover:to-[#fae6b6] hover:-translate-y-0.5';
-                badgeStyle = isLeft
-                  ? 'bg-[#7d2818]/92 text-[#fff6e6]'
-                  : 'bg-[#176650]/92 text-[#f2fff9]';
+                badgeStyle = isDdlConf
+                  ? rankTag === 'B'
+                    ? 'bg-[#176953] text-[#f2fff9]'
+                    : 'bg-[#6e4818] text-[#fff7e8]'
+                  : isLeft
+                    ? 'bg-[#7d2818]/92 text-[#fff6e6]'
+                    : 'bg-[#176650]/92 text-[#f2fff9]';
               }
 
               return (
@@ -461,17 +560,19 @@ export function CelestialStaircaseView({
                   onMouseLeave={() => setHovered(null)}
                   onClick={() => onEnterShrine(shrine)}
                   className={`group relative flex items-center justify-center gap-1 rounded-lg border-[1.5px] px-1 transition-all duration-150 cursor-pointer ${
-                    isApex ? 'py-1.5' : isGoldRealm ? 'py-1' : 'py-1'
+                    isApex ? 'py-1.5' : 'py-1'
                   } ${cardStyle}`}
                 >
                   <span className="pointer-events-none absolute inset-x-1.5 top-0 h-[1px] bg-white/85" />
 
+                  {/* Left Badge: CCF Rank ('A' / 'B' / 'C') in DDL mode, or Tier Number (1..33) in Classic/Journal mode */}
                   <span
                     className={`font-venue shrink-0 rounded px-1 py-[0.5px] text-[9.5px] font-extrabold leading-tight ${badgeStyle}`}
                   >
-                    {shrine.tier}
+                    {isDdlConf && !isApex ? rankTag : shrine.tier}
                   </span>
 
+                  {/* Crisp Upright Venue Name Facing Viewer */}
                   <span
                     className={`font-venue truncate font-extrabold tracking-tight ${
                       isApex
@@ -479,12 +580,33 @@ export function CelestialStaircaseView({
                         : flight.tiers.length === 2
                           ? 'text-[12px] sm:text-[12.5px]'
                           : flight.tiers.length === 3
-                            ? 'text-[11.5px] sm:text-[12px]'
-                            : 'text-[11px] sm:text-[11.5px]'
+                            ? 'text-[11px] sm:text-[11.5px]'
+                            : 'text-[10.5px] sm:text-[11px]'
                     }`}
                   >
                     {shortDisplayName(shrine.name)}
                   </span>
+
+                  {/* Right Compact Live CCFDDL Countdown Tag (e.g. '今日', '9d', '42d', '审') */}
+                  {ddlBadge && !isApex && (
+                    <span
+                      className={`font-venue shrink-0 rounded px-1 py-[0.5px] text-[9px] font-extrabold leading-tight ${
+                        ddlBadge.status === 'urgent'
+                          ? active
+                            ? 'bg-[#ffe896] text-[#6e1107]'
+                            : 'bg-[#c9281d] text-[#fffdf5] shadow-xs'
+                          : ddlBadge.status === 'open'
+                            ? active
+                              ? 'bg-white/25 text-[#fff9eb]'
+                              : 'bg-[#7d4908]/16 text-[#592f04]'
+                            : active
+                              ? 'bg-black/25 text-[#f2d6b3]'
+                              : 'bg-black/8 text-[#785732]'
+                      }`}
+                    >
+                      {ddlBadge.label}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -498,14 +620,19 @@ export function CelestialStaircaseView({
     <div className="relative z-10 mx-auto w-full max-w-[1740px] px-2 sm:px-4">
       {/* Desktop 3D Linear-Perspective Heaven-Ascension Stage */}
       <div className="relative hidden h-[675px] w-full xl:block">
-        {/* Left & Right Floating Imperial Cloud Crests — Twin 33rd-Heaven Golden Palace Gates & Divine Light Beam 100% Unobstructed! */}
-        <HeavenStairwayCrest title="顶会天梯" subtitle="三十三重登天金阶" align="left" />
+        <HeavenStairwayCrest
+          title="顶会天梯"
+          subtitle={confSortMode === 'ddl' ? 'A/B分级 · 截稿时间序' : '三十三重登天金阶'}
+          align="left"
+          confSortMode={confSortMode}
+          onToggleConfSort={setConfSortMode}
+        />
         <HeavenStairwayCrest title="顶刊天梯" subtitle="三十三重登天金阶" align="right" />
 
         {/* Continuous 3D Perspective White-Jade & Molten-Gold Twin Staircases SVG Architecture */}
         <MonumentalStaircaseSVG
           activeSide={activeInfo.ladder}
-          activeTier={activeInfo.tier}
+          activeFlightIdx={activeFlightIdx}
         />
 
         {/* Cinema-Grade 60fps Helical Golden Light Ribbons, 3D Halo Rings & Borderless Gold-Foil Mantras */}
@@ -514,13 +641,13 @@ export function CelestialStaircaseView({
           activeTier={activeInfo.tier}
         />
 
-        {/* LEFT 3D ASCENDING STAIRWAY: 33 Top Conferences */}
-        {renderDiagonalFlights(CONFERENCE_SHRINES, 'left')}
+        {/* LEFT 3D ASCENDING STAIRWAY: 33 Top Conferences (CCF-A / CCF-B Ranked & Deadline-Sorted!) */}
+        {renderDiagonalFlights(leftFlightShrines, 'left')}
 
         {/* RIGHT 3D ASCENDING STAIRWAY: 33 Top Journals */}
-        {renderDiagonalFlights(JOURNAL_SHRINES, 'right')}
+        {renderDiagonalFlights(rightFlightShrines, 'right')}
 
-        {/* CENTER FOREGROUND WHITE-JADE DRAGON ALTAR: Grand Paper Incense Censer + Active ShrineJade Scroll */}
+        {/* CENTER FOREGROUND WHITE-JADE DRAGON ALTAR: Grand Paper Incense Censer + Active Shrine Jade Scroll */}
         <div className="absolute bottom-1.5 left-1/2 z-30 flex w-[284px] -translate-x-1/2 flex-col items-center">
           <button
             type="button"
@@ -528,10 +655,8 @@ export function CelestialStaircaseView({
             className="group relative flex flex-col items-center focus:outline-none cursor-pointer"
             title={`点击万卷论文大香炉，立即步入【${activeInfo.name}】上香祈福`}
           >
-            {/* Divine Golden Pillar Halo rising straight from the Censer into the 33rd Heaven */}
             <div className="pointer-events-none absolute -top-10 h-44 w-44 rounded-full bg-radial from-[#fff2b2]/65 via-[#ffca58]/25 to-transparent blur-xl transition group-hover:scale-110" />
 
-            {/* Wispy Golden Incense Smoke Puffs */}
             <div className="pointer-events-none absolute -top-9 flex gap-3">
               <span
                 className="h-5 w-5 rounded-full bg-[#fff8dc]/55 blur-sm animate-smoke-drift"
@@ -547,7 +672,6 @@ export function CelestialStaircaseView({
               />
             </div>
 
-            {/* 3 Burning Mountain-Shaped Golden Incense Sticks (中间高、两边低) */}
             <div className="relative z-10 -mb-8 flex items-end justify-center gap-2.5">
               <div className="flex flex-col items-center">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#ff6a1a] shadow-[0_0_8px_#ff8c38]" />
@@ -576,11 +700,14 @@ export function CelestialStaircaseView({
             </div>
           </button>
 
-          {/* Compact White-Jade & Gold Active Shrine Plaque resting cleanly on the Foreground Altar */}
           <div className="mt-1.5 w-full rounded-xl border border-[#e8bc5a] bg-gradient-to-b from-[#fffdf7]/96 to-[#f5e3b8]/96 px-3 py-1.5 text-center shadow-[0_6px_18px_rgba(78,40,6,0.28)]">
             <div className="font-venue flex items-center justify-center gap-1.5 text-[11.5px] font-extrabold text-[#381205]">
               <span className="rounded bg-[#a82218] px-1.5 py-0.5 text-[10px] text-[#fff8eb]">
-                {activeInfo.ladder === 'conference' ? '顶会' : '顶刊'}·第{activeInfo.tier}重
+                {activeInfo.ladder === 'conference'
+                  ? activeInfo.tier === 33
+                    ? '顶会·33重'
+                    : `CCF-${getConferenceRankTag(activeInfo)}`
+                  : `顶刊·第${activeInfo.tier}重`}
               </span>
               <span className="truncate">{shortDisplayName(activeInfo.name)}</span>
               <span className="shrink-0 text-[#9e5810]">· 香火 {activeCount.toLocaleString()}</span>
@@ -595,60 +722,71 @@ export function CelestialStaircaseView({
       {/* Responsive Mobile / Tablet Stacked Ascending Staircases (< 1280px) */}
       <div className="space-y-5 pt-2 pb-6 xl:hidden">
         {[
-          { title: '顶会天梯', subtitle: '三十三重登天金阶', list: CONFERENCE_SHRINES, side: 'left' as const },
-          { title: '顶刊天梯', subtitle: '三十三重登天金阶', list: JOURNAL_SHRINES, side: 'right' as const },
-        ].map(({ title, subtitle, list, side }) => {
-          const byTier = new Map(list.map((s) => [s.tier, s]));
-          return (
-            <div
-              key={title}
-              className="rounded-2xl border border-[#ffe494]/60 bg-[#3d1f0b]/65 p-3 backdrop-blur-md"
-            >
-              <div className="mb-2.5 flex items-center justify-center gap-2">
-                <Crown className="h-4 w-4 text-[#ffe89c]" />
-                <span className="font-calligraphy text-lg text-[#fff6e0]">{title}</span>
-                <span className="font-venue text-xs text-[#f2cf83]">{subtitle}</span>
-              </div>
-              <div className="flex flex-col items-center gap-1.5">
-                {PERSPECTIVE_FLIGHTS.map((flight, idx) => (
-                  <div
-                    key={`${side}-m-${idx}`}
-                    style={{ width: `${54 + idx * 4.6}%` }}
-                    className={`grid gap-1 ${
-                      flight.tiers.length === 1
-                        ? 'grid-cols-1'
-                        : flight.tiers.length === 2
-                          ? 'grid-cols-2'
-                          : flight.tiers.length === 3
-                            ? 'grid-cols-3'
-                            : 'grid-cols-4'
-                    }`}
-                  >
-                    {flight.tiers.map((t) => {
-                      const s = byTier.get(t);
-                      if (!s) return null;
-                      const active = s.id === activeInfo.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => onEnterShrine(s)}
-                          className={`font-venue truncate rounded-md border px-1.5 py-1 text-[11px] font-extrabold ${
-                            active || flight.realm === 'apex'
-                              ? 'border-[#ffe899] bg-[#b52519] text-[#fff9eb]'
-                              : 'border-[#e6bc5c] bg-[#fbf0d4] text-[#2c1005]'
-                          }`}
-                        >
-                          {s.tier} · {shortDisplayName(s.name)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
+          {
+            title: '顶会天梯',
+            subtitle: confSortMode === 'ddl' ? 'A/B分级 · 急投置顶' : '三十三重登天金阶',
+            rows: leftFlightShrines,
+            isConf: true,
+          },
+          {
+            title: '顶刊天梯',
+            subtitle: '三十三重登天金阶',
+            rows: rightFlightShrines,
+            isConf: false,
+          },
+        ].map(({ title, subtitle, rows, isConf }) => (
+          <div
+            key={title}
+            className="rounded-2xl border border-[#ffe494]/60 bg-[#3d1f0b]/65 p-3 backdrop-blur-md"
+          >
+            <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2">
+              <Crown className="h-4 w-4 text-[#ffe89c]" />
+              <span className="font-calligraphy text-lg text-[#fff6e0]">{title}</span>
+              <span className="font-venue text-xs text-[#f2cf83]">{subtitle}</span>
             </div>
-          );
-        })}
+            <div className="flex flex-col items-center gap-1.5">
+              {PERSPECTIVE_FLIGHTS.map((flight, idx) => (
+                <div
+                  key={`${title}-m-${idx}`}
+                  style={{ width: `${54 + idx * 4.6}%` }}
+                  className={`grid gap-1 ${
+                    flight.tiers.length === 1
+                      ? 'grid-cols-1'
+                      : flight.tiers.length === 2
+                        ? 'grid-cols-2'
+                        : flight.tiers.length === 3
+                          ? 'grid-cols-3'
+                          : 'grid-cols-4'
+                  }`}
+                >
+                  {(rows[idx] ?? []).map((s) => {
+                    const active = s.id === activeInfo.id;
+                    const rank = getConferenceRankTag(s);
+                    const ddl = isConf && confSortMode === 'ddl' ? getShortDdlBadge(ccfddlMap[s.id]) : null;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => onEnterShrine(s)}
+                        className={`font-venue flex items-center justify-center gap-1 truncate rounded-md border px-1.5 py-1 text-[11px] font-extrabold ${
+                          active || idx === 0
+                            ? 'border-[#ffe899] bg-[#b52519] text-[#fff9eb]'
+                            : 'border-[#e6bc5c] bg-[#fbf0d4] text-[#2c1005]'
+                        }`}
+                      >
+                        <span>{isConf && confSortMode === 'ddl' && idx > 0 ? rank : s.tier}</span>
+                        <span className="truncate">{shortDisplayName(s.name)}</span>
+                        {ddl && idx > 0 && (
+                          <span className="text-[9.5px] opacity-85">{ddl.label}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
