@@ -15,6 +15,7 @@
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tauri v2](https://img.shields.io/badge/Tauri-v2_Desktop-24C8DB?logo=tauri&logoColor=black)
 ![CCFDDL](https://img.shields.io/badge/CCF_Deadlines-ccfddl.top-c9382e)
+![Copyright](https://img.shields.io/badge/Copyright-All_Rights_Reserved-8f1c13)
 
 </div>
 
@@ -173,6 +174,18 @@ npm run tauri build
 
 ---
 
-## 📄 License
+## ©️ 版权声明与使用条款（Copyright & All Rights Reserved）
 
-MIT License. 祝每一位来 **ACCEPT 寺** 诚心上香、求签、敲木鱼的科研人：**实验一次收敛，审稿全员慈悲，论文一投必中，早日登顶三十三重天！** 🎉
+**Copyright © 2026 [RunBlack](https://github.com/RunBlack). All Rights Reserved.**
+
+本项目（**ACCEPT 寺 · 三十三重天**，仓库地址：[https://github.com/RunBlack/paper-accept-temple](https://github.com/RunBlack/paper-accept-temple)）的全部原创源代码、3D 场景与特效算法、视觉美术素材、界面设计、物理音效合成代码及文案内容均受著作权法保护，版权归原作者 **RunBlack** 所有：
+
+- ✅ **允许**：个人出于学习、研究与学术交流目的在本地克隆运行、阅读参考，以及通过本仓库官方站点在线体验与分享链接。
+- ❌ **严格禁止（未经原作者书面授权）**：
+  1. 将本项目代码、美术资源或界面设计用于任何**商业用途、付费产品、引流变现或广告投放**；
+  2. 直接搬运、套壳、换皮后**公开二次部署**至其他网站、小程序、App 或镜像站点对外提供服务；
+  3. **抹除、隐藏或篡改**项目中的原作者署名、版权声明及原始仓库出处链接。
+
+如需商业合作、二次部署授权或其他许可，请通过 [GitHub Issues](https://github.com/RunBlack/paper-accept-temple/issues) 联系原作者。完整条款详见 [LICENSE](./LICENSE)。
+
+> 祝每一位来 **ACCEPT 寺** 诚心上香、求签、敲木鱼的科研人：**实验一次收敛，审稿全员慈悲，论文一投必中，早日登顶三十三重天！** 🎉

@@ -1,21 +1,20 @@
-MIT License
+Copyright (c) 2026 RunBlack (https://github.com/RunBlack/paper-accept-temple)
+All Rights Reserved.
 
-Copyright (c) 2026 Accept 寺 Contributors
+版权所有 (c) 2026 RunBlack，保留所有权利。
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. 个人学习与非商业浏览（Personal Study Only）
+   本仓库的全部源代码、3D 场景与特效实现、原创美术素材、视觉布局、音效合成代码及文案设计均归原作者 RunBlack 所有。仅允许出于个人学习、研究和交流目的在本地浏览与运行。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. 禁止未经授权的商用与二次分发（No Commercial Use or Redistribution）
+   未经原作者 RunBlack 书面授权，任何个人、团队或机构不得：
+   - 将本项目（全部或部分代码、美术素材、界面设计）用于任何商业用途、付费产品、引流变现或广告投放；
+   - 直接复制、套壳、换皮或公开部署至第三方网站、小程序、App 或镜像站点对外提供服务；
+   - 删除、隐藏或篡改本项目中的版权声明、署名信息及原始仓库出处链接。
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+3. 第三方数据致谢（Third-Party Data Attribution）
+   本项目中顶会截稿时间与录用率数据引用自 CCFDDL (https://ccfddl.top/) 及其开源项目 ccfddl/ccf-deadlines，相关数据版权归原数据提供方所有。
+
+4. 授权联系（Licensing Inquiries）
+   如需商业授权、合作或二次部署，请通过 GitHub 仓库 Issue 联系原作者：
+   https://github.com/RunBlack/paper-accept-temple
