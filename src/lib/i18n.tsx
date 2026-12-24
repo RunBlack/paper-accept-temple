@@ -45,6 +45,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
       lang === 'en'
         ? 'ACCEPT TEMPLE · 33 Heavens of Top Conferences & Journals'
         : 'Accept 寺 · 三十三重天 · 顶会顶刊祈福圣地';
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    }
   }, [lang]);
 
   return (
@@ -287,14 +290,12 @@ export function getEnglishShrineKnockTexts(shrine: Shrine): { pool: string[]; pr
 }
 
 const SEED_WISH_EN_BY_ID = new Map(SEED_WISHES.map((w) => [w.id, w]));
-const SEED_WISH_EN_BY_TEXT = new Map(SEED_WISHES.map((w) => [w.wish, w]));
 const SEED_VOW_EN_BY_ID = new Map(SEED_VOWS.map((v) => [v.id, v]));
-const SEED_VOW_EN_BY_MSG = new Map(SEED_VOWS.map((v) => [v.message, v]));
 
-/** Localize built-in seed wishes in DanmakuWall & ShrineHall when viewing in English */
+/** Localize built-in seed wishes strictly by canonical seed ID (never hijacks identical user text!) */
 export function localizeWishRecord(w: WishRecord, lang: Lang): WishRecord {
   if (lang === 'zh') return w;
-  const seed = SEED_WISH_EN_BY_ID.get(w.id) ?? SEED_WISH_EN_BY_TEXT.get(w.wish);
+  const seed = w.isSeed || w.id.startsWith('w-seed-') ? SEED_WISH_EN_BY_ID.get(w.id) : undefined;
   return {
     ...w,
     shrineName: localizeShortVenueName(w.shrineName, 'en'),
@@ -310,10 +311,10 @@ export function localizeWishRecord(w: WishRecord, lang: Lang): WishRecord {
   };
 }
 
-/** Localize built-in seed vows in VowBoard when viewing in English */
+/** Localize built-in seed vows strictly by canonical seed ID */
 export function localizeVowRecord(v: VowRecord, lang: Lang): VowRecord {
   if (lang === 'zh') return v;
-  const seed = SEED_VOW_EN_BY_ID.get(v.id) ?? SEED_VOW_EN_BY_MSG.get(v.message);
+  const seed = v.isSeed || v.id.startsWith('v-seed-') ? SEED_VOW_EN_BY_ID.get(v.id) : undefined;
   if (seed) {
     return {
       ...v,

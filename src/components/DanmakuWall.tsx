@@ -3,10 +3,13 @@ import type { WishRecord } from '../types';
 
 interface DanmakuWallProps {
   wishes: WishRecord[];
+  hidden?: boolean;
 }
 
-export function DanmakuWall({ wishes }: DanmakuWallProps) {
+export function DanmakuWall({ wishes, hidden = false }: DanmakuWallProps) {
   const { lang } = useLang();
+  if (hidden) return null;
+
   const items = wishes.slice(0, 24).map((w) => localizeWishRecord(w, lang));
   if (items.length === 0) return null;
 
@@ -48,18 +51,19 @@ export function DanmakuWall({ wishes }: DanmakuWallProps) {
   };
 
   return (
-    <div className="relative space-y-1 overflow-hidden border-b border-[#ffe28a]/15 bg-[#241006]/28 py-1.5">
-      {/* Row 1: Continuous abundant prayer stream */}
+    <div
+      aria-label="祈福功德飘屏"
+      className="relative space-y-1 overflow-hidden border-b border-[#ffe28a]/15 bg-[#241006]/28 py-1.5"
+    >
       <div
-        className="flex w-max gap-3.5 whitespace-nowrap animate-danmaku-seamless hover:[animation-play-state:paused]"
+        className="flex w-max gap-3.5 whitespace-nowrap animate-danmaku-seamless hover:[animation-play-state:paused] motion-reduce:[animation-play-state:paused]"
         style={{ animationDuration: '108s' }}
       >
         {[...row1, ...row1].map((w, idx) => renderPill(w, `r1-${w.id}-${idx}`))}
       </div>
 
-      {/* Row 2: Staggered second stream */}
       <div
-        className="flex w-max gap-3.5 whitespace-nowrap animate-danmaku-seamless hover:[animation-play-state:paused]"
+        className="flex w-max gap-3.5 whitespace-nowrap animate-danmaku-seamless hover:[animation-play-state:paused] motion-reduce:[animation-play-state:paused]"
         style={{ animationDuration: '124s', animationDelay: '-42s' }}
       >
         {[...row2, ...row2].map((w, idx) => renderPill(w, `r2-${w.id}-${idx}`))}

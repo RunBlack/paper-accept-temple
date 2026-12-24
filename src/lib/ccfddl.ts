@@ -1,4 +1,5 @@
 import type { Shrine } from '../types';
+import { apiUrl, getApiMode } from './api';
 import type { Lang } from './i18n';
 
 export interface CcfddlConference {
@@ -24,13 +25,13 @@ export interface CcfddlSnapshot {
 }
 
 export interface ShortDdlBadge {
-  label: string;       // e.g. '今日', '9d', '42d', '审'
+  label: string;       // e.g. '今日'/'Now', '9d', '42d', '审'/'Rev'
   status: 'urgent' | 'open' | 'closed';
   daysLeft: number | null;
 }
 
 /** Exact mapping from Accept 寺 Conference Shrine IDs to ccfddl.top `shortName` entries */
-const SHRINE_TO_CCFDDL_NAMES: Record<string, string[]> = {
+export const SHRINE_TO_CCFDDL_NAMES: Record<string, string[]> = {
   'conf-icme': ['ICME'],
   'conf-icdm': ['ICDM', 'SDM'],
   'conf-ecml': ['ECML-PKDD'],
@@ -64,25 +65,91 @@ const SHRINE_TO_CCFDDL_NAMES: Record<string, string[]> = {
   'conf-cvpr': ['CVPR'],
 };
 
-const API_BASE = ((import.meta.env.VITE_API_BASE as string | undefined) || '').replace(/\/$/, '');
+let lastSyncedAt: string | null = null;
 
-/** Fetch live CCF deadlines via `/api/ccfddl` (Node backend live sync) or bundled `ccfddl-snapshot.json` (GitHub Pages / offline) */
+export function getCcfddlSyncedAt(): string | null {
+  return lastSyncedAt;
+}
+
+/**
+ * Strictly normalize raw deadline + timezone ('AoE' = UTC-12, 'UTC±X', named zones)
+ * so we never fall back to the visitor's browser local timezone when `deadlineIso` is regenerated.
+ */
+export function parseStrictDeadlineMs(conf?: CcfddlConference): number | null {
+  if (!conf) return null;
+  if (conf.deadlineIso) {
+    const ms = Date.parse(conf.deadlineIso);
+    if (Number.isFinite(ms)) return ms;
+  }
+  if (!conf.deadline || conf.deadline === 'TBD') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/.exec(conf.deadline.trim());
+  if (!m) return null;
+
+  const tz = (conf.timezone || 'AoE').trim().toUpperCase();
+  const NAMED: Record<string, number> = {
+    AOE: -12,
+    UTC: 0,
+    GMT: 0,
+    PST: -8,
+    PDT: -7,
+    PT: -8,
+    EST: -5,
+    EDT: -4,
+    ET: -5,
+    CST: 8,
+    CET: 1,
+    CEST: 2,
+    JST: 9,
+  };
+
+  let offsetHours: number | null = tz in NAMED ? NAMED[tz] : null;
+  if (offsetHours === null) {
+    const tzm = /^UTC([+-]\d{1,2})(?::?(\d{2}))?$/.exec(tz);
+    if (tzm) {
+      const sign = tzm[1].startsWith('-') ? -1 : 1;
+      const hrs = Math.abs(parseInt(tzm[1], 10));
+      const mins = tzm[2] ? parseInt(tzm[2], 10) / 60 : 0;
+      offsetHours = sign * (hrs + mins);
+    }
+  }
+  if (offsetHours === null) return null;
+
+  return (
+    Date.UTC(
+      Number(m[1]),
+      Number(m[2]) - 1,
+      Number(m[3]),
+      Number(m[4]),
+      Number(m[5]),
+      Number(m[6]),
+    ) -
+    offsetHours * 3600 * 1000
+  );
+}
+
+/**
+ * Fetch CCF deadlines:
+ * - In `'static'` mode (GitHub Pages), skips `/api/ccfddl` completely (zero 3.2s wait!) and reads `./ccfddl-snapshot.json`.
+ * - In `'server'` mode, queries `/api/v1/ccfddl` first and falls back to bundled snapshot.
+ */
 export async function fetchCcfddlMap(): Promise<Record<string, CcfddlConference>> {
   let payload: CcfddlSnapshot | null = null;
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3200);
-    const res = await fetch(`${API_BASE}/api/ccfddl`, { signal: controller.signal });
-    clearTimeout(timer);
-    if (res.ok) {
-      const json = (await res.json()) as CcfddlSnapshot;
-      if (Array.isArray(json.conferences) && json.conferences.length > 0) {
-        payload = json;
+  if ((await getApiMode()) === 'server') {
+    try {
+      const res = await fetch(apiUrl('/api/v1/ccfddl'), {
+        credentials: 'include',
+        signal: AbortSignal.timeout(2500),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as CcfddlSnapshot;
+        if (Array.isArray(json.conferences) && json.conferences.length > 0) {
+          payload = json;
+        }
       }
+    } catch {
+      // Fallback to static snapshot below
     }
-  } catch {
-    // Fallback to static snapshot below
   }
 
   if (!payload) {
@@ -97,6 +164,7 @@ export async function fetchCcfddlMap(): Promise<Record<string, CcfddlConference>
   }
 
   if (!payload || !Array.isArray(payload.conferences)) return {};
+  lastSyncedAt = payload.syncedAt || null;
 
   const now = Date.now();
   const byName = new Map<string, CcfddlConference[]>();
@@ -110,16 +178,14 @@ export async function fetchCcfddlMap(): Promise<Record<string, CcfddlConference>
   const pickBest = (candidates: CcfddlConference[]): CcfddlConference | undefined => {
     if (candidates.length === 0) return undefined;
     const upcoming = candidates
-      .filter((c) => c.deadlineIso && new Date(c.deadlineIso).getTime() > now)
-      .sort(
-        (a, b) =>
-          new Date(a.deadlineIso!).getTime() - new Date(b.deadlineIso!).getTime(),
-      );
-    if (upcoming.length > 0) return upcoming[0];
+      .map((c) => ({ conf: c, ms: parseStrictDeadlineMs(c) }))
+      .filter((item): item is { conf: CcfddlConference; ms: number } => item.ms !== null && item.ms > now)
+      .sort((a, b) => a.ms - b.ms);
+    if (upcoming.length > 0) return upcoming[0].conf;
 
     return [...candidates].sort((a, b) => {
-      const ta = a.deadlineIso ? new Date(a.deadlineIso).getTime() : 0;
-      const tb = b.deadlineIso ? new Date(b.deadlineIso).getTime() : 0;
+      const ta = parseStrictDeadlineMs(a) ?? 0;
+      const tb = parseStrictDeadlineMs(b) ?? 0;
       return tb - ta;
     })[0];
   };
@@ -149,7 +215,6 @@ export async function fetchCcfddlMap(): Promise<Record<string, CcfddlConference>
   return result;
 }
 
-/** Get CCF rank tag ('A' | 'B' | 'C' | '顶') for a conference shrine */
 export function getConferenceRankTag(shrine: Shrine): 'A' | 'B' | 'C' | '顶' {
   if (shrine.tier === 33) return '顶';
   if (shrine.tier >= 13) return 'A';
@@ -157,10 +222,10 @@ export function getConferenceRankTag(shrine: Shrine): 'A' | 'B' | 'C' | '顶' {
   return 'C';
 }
 
-/** Compute compact countdown badge for staircase plaques (e.g. '今日'/'Today', '9d', '42d', '审'/'Rev') */
 export function getShortDdlBadge(conf?: CcfddlConference, lang: Lang = 'zh'): ShortDdlBadge | null {
-  if (!conf || !conf.deadlineIso) return null;
-  const diffMs = new Date(conf.deadlineIso).getTime() - Date.now();
+  const targetMs = parseStrictDeadlineMs(conf);
+  if (targetMs === null) return null;
+  const diffMs = targetMs - Date.now();
   if (diffMs <= 0) {
     return { label: lang === 'en' ? 'Rev' : '审', status: 'closed', daysLeft: null };
   }
@@ -176,44 +241,29 @@ export function getShortDdlBadge(conf?: CcfddlConference, lang: Lang = 'zh'): Sh
 }
 
 /**
- * Compute chronological sort key for conferences within the same rank zone (CCF-A or CCF-B):
- * 1. Confirmed open upcoming deadlines (`diff > 0`) come FIRST, sorted ascending (`soonest DDL at the very top!`).
- * 2. Past-deadline / In-review conferences (`diff <= 0`) come next, sorted by their upcoming annual month-day cycle from today!
+ * Chronological sort score within CCF-A or CCF-B rank zone:
+ * - Confirmed upcoming deadlines (`diff > 0`) sort ascending (soonest DDL first).
+ * - Closed / archived deadlines sort after all open deadlines without inventing fake next-year dates.
  */
 export function getDeadlineSortScore(
   shrine: Shrine,
   ccfddlMap: Record<string, CcfddlConference>,
 ): number {
   const conf = ccfddlMap[shrine.id];
-  const now = new Date();
-  const nowMs = now.getTime();
+  const nowMs = Date.now();
+  const targetMs =
+    parseStrictDeadlineMs(conf) ?? (shrine.nextDeadline ? Date.parse(shrine.nextDeadline) : NaN);
 
-  const iso = conf?.deadlineIso ?? shrine.nextDeadline ?? null;
-  if (!iso) return 9e15 - shrine.tier;
+  if (!Number.isFinite(targetMs)) return 9e15 - shrine.tier;
 
-  const target = new Date(iso);
-  const diff = target.getTime() - nowMs;
+  const diff = targetMs - nowMs;
   if (diff > 0) {
-    // Active open deadline: smaller diff -> smaller score -> placed FIRST (at the top)!
     return diff;
   }
-
-  // Closed / in-review: project month-day onto next rolling 12-month window so next-to-open cycles appear earlier!
-  const curMonthDay = (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
-  const confMonthDay = (target.getUTCMonth() + 1) * 100 + target.getUTCDate();
-  const cycleOffset =
-    confMonthDay >= curMonthDay ? confMonthDay - curMonthDay : 1200 + confMonthDay - curMonthDay;
-
-  return 5e13 + cycleOffset * 1e6 - shrine.tier;
+  // Archived / in-review: keep deterministic tier order below active open calls
+  return 5e13 + Math.min(4e13, Math.abs(diff)) - shrine.tier * 1000;
 }
 
-/**
- * Order all 33 Conference Shrines into top-to-bottom, left-to-right staircase display slots:
- * - Apex: Tier 33 (`Best Paper 凌霄殿`)
- * - CCF-A Zone (20 conferences, Flights 1..7): sorted with SOONEST upcoming deadline at the TOP!
- * - CCF-B Zone (11 conferences, Flights 8..10): sorted with SOONEST upcoming deadline at the TOP!
- * - Base: Tier 1 (`CCF-C 综合护法殿`) at the bottom-most anchor slot.
- */
 export function getSortedConferenceShrines(
   conferences: Shrine[],
   ccfddlMap: Record<string, CcfddlConference>,
@@ -230,24 +280,24 @@ export function getSortedConferenceShrines(
   return [...apex, ...ccfA, ...ccfB, ...ccfC];
 }
 
-/** Format human-friendly CCFDDL countdown text */
 export function formatCcfddlCountdown(conf?: CcfddlConference, lang: Lang = 'zh'): string | null {
   if (!conf) return null;
   const tag = `${conf.shortName}${conf.year ? ` '${conf.year.slice(-2)}` : ''}`;
-  if (!conf.deadlineIso) {
+  const targetMs = parseStrictDeadlineMs(conf);
+  if (targetMs === null) {
     return lang === 'en'
       ? `${tag} · Deadline TBD (${conf.deadline || 'TBD'})`
       : `${tag} · 截稿期待定 (${conf.deadline || 'TBD'})`;
   }
-  const diff = new Date(conf.deadlineIso).getTime() - Date.now();
+  const diff = targetMs - Date.now();
   if (diff <= 0) {
     return lang === 'en'
-      ? `${tag} Closed (${conf.deadline.split(' ')[0]}) · In Review`
-      : `${tag} 本届已截稿 (${conf.deadline.split(' ')[0]}) · 审稿祈福期`;
+      ? `${tag} Closed (${conf.deadline.split(' ')[0]} ${conf.timezone || 'AoE'}) · In Review`
+      : `${tag} 本届已截稿 (${conf.deadline.split(' ')[0]} ${conf.timezone || 'AoE'}) · 审稿祈福期`;
   }
   const days = Math.floor(diff / (1000 * 60 * 60 * 24));
   const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
   return lang === 'en'
-    ? `${tag} DDL in ${days}d ${hours}h (${conf.timezone})`
-    : `距 ${tag} 截稿 ${days} 天 ${hours} 小时 (${conf.timezone})`;
+    ? `${tag} DDL in ${days}d ${hours}h (${conf.timezone || 'AoE'})`
+    : `距 ${tag} 截稿 ${days} 天 ${hours} 小时 (${conf.timezone || 'AoE'})`;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLang } from '../lib/i18n';
 import { soundEngine } from '../lib/sound';
 import { DynamicPilgrimCrowd } from './DynamicPilgrimCrowd';
@@ -97,13 +97,19 @@ export function TempleCharactersLayer({
     null,
   );
 
+  const popTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       setActiveReviewerBubble((prev) => (prev === 'ac' ? 'r2' : 'ac'));
       setAcIdx((i) => i + 1);
       setR2Idx((i) => i + 1);
     }, 4800);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+    };
   }, []);
 
   const spawnPop = (target: string, text: string, meritDelta: number, bell = false) => {
@@ -115,7 +121,8 @@ export function TempleCharactersLayer({
     onMeritEarned?.(meritDelta);
     const key = Date.now();
     setMeritPop({ key, target, text });
-    window.setTimeout(() => {
+    if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+    popTimerRef.current = window.setTimeout(() => {
       setMeritPop((curr) => (curr?.key === key ? null : curr));
     }, 1300);
   };
@@ -147,7 +154,7 @@ export function TempleCharactersLayer({
               ? 'Click the Acceptance Deity to receive an imperial blessing'
               : '点击参拜【文曲录用天尊】，求赐一投接收圣旨'
           }
-          className="group relative flex flex-col items-center focus:outline-none cursor-pointer"
+          className="group relative flex flex-col items-center rounded-2xl focus-visible:outline-2 focus-visible:outline-[#ffe899] cursor-pointer"
         >
           {/* Radiant Buddha-Light Back Halo */}
           <div className="pointer-events-none absolute top-1 h-26 w-26 rounded-full bg-radial from-[#fffbe0]/92 via-[#ffd55e]/48 to-transparent blur-md transition group-hover:scale-115" />
@@ -200,7 +207,7 @@ export function TempleCharactersLayer({
               ? 'Click Kind Area Chair / Reviewer #1 for Strong Accept endorsement'
               : '点击拜会【慈悲主审星君 (AC / Reviewer #1)】，祈求强推捞稿'
           }
-          className="group relative flex flex-col items-center focus:outline-none cursor-pointer"
+          className="group relative flex flex-col items-center rounded-2xl focus-visible:outline-2 focus-visible:outline-[#ffe899] cursor-pointer"
         >
           <img
             src={`${import.meta.env.BASE_URL}reviewer-ac.png`}
@@ -242,7 +249,7 @@ export function TempleCharactersLayer({
               ? 'Click Pacified Reviewer #2 to convert critique into Score +2!'
               : '点击感化【二审护法判官 (Reviewer #2)】，求不补实验直接提分！'
           }
-          className="group relative flex flex-col items-center focus:outline-none cursor-pointer"
+          className="group relative flex flex-col items-center rounded-2xl focus-visible:outline-2 focus-visible:outline-[#ffe899] cursor-pointer"
         >
           <img
             src={`${import.meta.env.BASE_URL}reviewer-two.png`}

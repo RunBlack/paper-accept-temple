@@ -1,8 +1,10 @@
-// Web Audio API physical acoustic synthesizer for:
-// 1. Hollow camphor-wood Muyu (木鱼)
-// 2. Bronze temple bell (古寺铜钟)
-// 3. 44.1kHz sample-accurate Bamboo Fortune-Stick Bundle in Rosewood Cylinder (签筒数十根扁竹签“哗啦—哗啦”摩擦群击 + 单签滑脱掉桌“啪·嗒嗒”弹跳声)
-// 4. Heavy Cinnabar Seal stamp on Xuan rice paper (朱砂宝印落纸声)
+// Web Audio API physical acoustic synthesizer with:
+// - Single shared AudioContext + persistent Master GainNode volume control
+// - Polyphony cap & explicit node disconnection on ended (prevents Turbo Muyu clipping/leaks)
+// - Background tab silence guard
+
+const VOLUME_STORAGE_KEY = 'accept_temple:v3:audio_prefs';
+const MAX_CONCURRENT_VOICES = 8;
 
 class BiquadBandpass {
   private b0 = 0;
@@ -40,30 +42,97 @@ class BiquadBandpass {
 
 class TempleSoundEngine {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private bambooShakeBuffer: AudioBuffer | null = null;
-  public muted = false;
+  private activeVoices = 0;
+  private _muted = false;
+  private _volume = 0.85;
 
-  private ensureContext(): AudioContext | null {
-    if (this.muted) return null;
+  constructor() {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(VOLUME_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { muted?: boolean; volume?: number };
+          if (typeof parsed.muted === 'boolean') this._muted = parsed.muted;
+          if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) {
+            this._volume = Math.max(0, Math.min(1, parsed.volume));
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
+
+  public get muted(): boolean {
+    return this._muted;
+  }
+
+  public set muted(next: boolean) {
+    this._muted = Boolean(next);
+    this.syncMasterGain();
+    this.persistPrefs();
+  }
+
+  public get volume(): number {
+    return this._volume;
+  }
+
+  public setVolume(next: number): void {
+    if (!Number.isFinite(next)) return;
+    this._volume = Math.max(0, Math.min(1, next));
+    if (this._volume > 0 && this._muted) {
+      this._muted = false;
+    }
+    this.syncMasterGain();
+    this.persistPrefs();
+  }
+
+  private persistPrefs(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(
+        VOLUME_STORAGE_KEY,
+        JSON.stringify({ muted: this._muted, volume: this._volume }),
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  private syncMasterGain(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const target = this._muted ? 0 : this._volume;
+    this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+  }
+
+  private ensureDestination(): { ctx: AudioContext; out: AudioNode } | null {
+    if (this._muted || this._volume <= 0.001) return null;
     if (typeof window === 'undefined') return null;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return null;
+
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this._muted ? 0 : this._volume;
+      this.masterGain.connect(this.ctx.destination);
+    }
+    if (!this.masterGain) {
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this._muted ? 0 : this._volume;
+      this.masterGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
-    return this.ctx;
+    return { ctx: this.ctx, out: this.masterGain };
   }
 
-  /**
-   * Build a 44.1kHz stereo PCM buffer modeling 44 flat bamboo slats sliding & clattering
-   * inside a tilted hollow wooden cylinder across 5 gentle axial wrist shakes (0.26s..2.06s),
-   * followed by ONE bamboo stick sliding over the rim and bouncing flat onto the wooden altar (2.15s..2.38s).
-   */
   private getOrCreateBambooShakeBuffer(ctx: AudioContext): AudioBuffer {
     if (this.bambooShakeBuffer && this.bambooShakeBuffer.sampleRate === ctx.sampleRate) {
       return this.bambooShakeBuffer;
@@ -76,7 +145,6 @@ class TempleSoundEngine {
     const left = buffer.getChannelData(0);
     const right = buffer.getChannelData(1);
 
-    // Deterministic fast PRNG so texture is rich, natural, and glitch-free
     let seed = 20261223;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -84,10 +152,6 @@ class TempleSoundEngine {
     };
     const white = () => rand() * 2 - 1;
 
-    // -------------------------------------------------------------------------
-    // Helper: Add one flat-bamboo slat modal collision (Euler-Bernoulli beam modes 1 : 2.756 : 5.404)
-    // Uses woody noise-burst excitation + damped woody modes (NEVER pure dice/xylophone sine pings!)
-    // -------------------------------------------------------------------------
     const addBambooSlatHit = (
       startTime: number,
       amp: number,
@@ -109,7 +173,6 @@ class TempleSoundEngine {
 
       for (let i = 0; i < hitLen; i++) {
         const t = i / sr;
-        // Very short 2.6ms fibrous wood-contact broadband burst exciting the bamboo strip resonators
         const exciteEnv = t < 0.0028 ? Math.exp(-t * 950) : 0;
         const raw = white() * exciteEnv;
 
@@ -124,7 +187,6 @@ class TempleSoundEngine {
       }
     };
 
-    // Helper: Muffled hollow wooden cylinder bottom thump when the stick bundle slides back to base
     const addCylinderBottomSettle = (startTime: number, amp: number) => {
       const startIdx = Math.floor(startTime * sr);
       if (startIdx < 0 || startIdx >= totalSamples) return;
@@ -142,10 +204,6 @@ class TempleSoundEngine {
       }
     };
 
-    // -------------------------------------------------------------------------
-    // 1. CONTINUOUS FIBROUS BAMBOO-BUNDLE SLIDING FRICTION ("唰——沙沙" 竹签束筒内滑动摩擦声)
-    //    Locked to the exact 5 axial wrist shakes: start = 0.26s, period = 0.36s (0.26..2.06s)
-    // -------------------------------------------------------------------------
     const fricLow = new BiquadBandpass(980, 1.4, sr);
     const fricMid = new BiquadBandpass(2350, 1.9, sr);
     const fricHigh = new BiquadBandpass(4200, 2.4, sr);
@@ -159,20 +217,17 @@ class TempleSoundEngine {
       let frictionEnv = 0;
 
       if (t >= shakeStart && t <= shakeStart + numShakes * shakePeriod) {
-        const local = ((t - shakeStart) % shakePeriod) / shakePeriod; // 0..1 within each wrist shake
-        // Two smooth sliding velocity lobes per cycle: upward slide (0.04..0.44) + downward return slide (0.50..0.92)
+        const local = ((t - shakeStart) % shakePeriod) / shakePeriod;
         const upSlide = Math.exp(-Math.pow((local - 0.22) / 0.13, 2));
         const downSlide = 0.82 * Math.exp(-Math.pow((local - 0.68) / 0.15, 2));
         frictionEnv = (upSlide + downSlide) * 0.085;
       } else if (t > 2.04 && t < 2.15) {
-        // Lone stick scraping smoothly over the wooden cylinder lip before dropping ("嚓—")
         const u = (t - 2.04) / 0.11;
         frictionEnv = Math.sin(u * Math.PI) * 0.075;
       }
 
       if (frictionEnv > 0.0005) {
         const n = white();
-        // Grainy micro-asperity modulation of bamboo fibers rubbing lengthwise
         const grain = 0.72 + 0.28 * Math.sin(t * 310 + n * 1.4);
         const fSample =
           (fricLow.process(n) * 0.55 + fricMid.process(n) * 0.85 + fricHigh.process(n) * 0.4) *
@@ -183,23 +238,18 @@ class TempleSoundEngine {
       }
     }
 
-    // -------------------------------------------------------------------------
-    // 2. DENSE SWARM OF 42 FLAT-BAMBOO SLAT COLLISIONS PER WRIST SHAKE ("哗啦——哗啦——")
-    // -------------------------------------------------------------------------
     for (let k = 0; k < numShakes; k++) {
       const cycleT0 = shakeStart + k * shakePeriod;
       const intensity = k === 0 ? 0.82 : k === numShakes - 1 ? 0.95 : 1.0;
 
-      // A) Upward bundle toss & fan-out clatter swarm (~24 overlapping bamboo slat impacts)
       for (let m = 0; m < 24; m++) {
         const offset = 0.04 + (m / 24) * 0.16 + (rand() - 0.5) * 0.022;
-        const f0 = 640 + rand() * 760; // Varied natural bamboo slat lengths/thicknesses
+        const f0 = 640 + rand() * 760;
         const amp = (0.075 + rand() * 0.085) * intensity;
         const pan = (rand() - 0.5) * 0.55;
         addBambooSlatHit(cycleT0 + offset, amp, f0, pan, 0.9);
       }
 
-      // B) Downward bundle return & wooden base settle clatter (~20 overlapping slat impacts + hollow base thump)
       addCylinderBottomSettle(cycleT0 + 0.235, 0.24 * intensity);
       for (let m = 0; m < 20; m++) {
         const offset = 0.19 + (m / 20) * 0.14 + (rand() - 0.5) * 0.02;
@@ -210,16 +260,11 @@ class TempleSoundEngine {
       }
     }
 
-    // -------------------------------------------------------------------------
-    // 3. SINGLE CHOSEN BAMBOO STICK DROPPING & BOUNCING ON THE WOODEN ALTAR ("啪—嗒·嗒")
-    //    Matches visual stick tip-over & landing at t = 2.16s!
-    // -------------------------------------------------------------------------
-    addBambooSlatHit(2.155, 0.44, 880, 0.08, 1.35);  // Primary flat-slat table impact ("啪")
-    addBambooSlatHit(2.242, 0.22, 960, 0.12, 1.1);   // First natural wooden bounce ("嗒")
-    addBambooSlatHit(2.298, 0.11, 1020, 0.14, 0.9);  // Second quick settle bounce ("嗒")
-    addBambooSlatHit(2.334, 0.05, 1060, 0.14, 0.75); // Final micro-rest tap
+    addBambooSlatHit(2.155, 0.44, 880, 0.08, 1.35);
+    addBambooSlatHit(2.242, 0.22, 960, 0.12, 1.1);
+    addBambooSlatHit(2.298, 0.11, 1020, 0.14, 0.9);
+    addBambooSlatHit(2.334, 0.05, 1060, 0.14, 0.75);
 
-    // Soft limiter / normalization so output is crisp, warm, and never clips
     let peak = 0;
     for (let i = 0; i < totalSamples; i++) {
       const a = Math.max(Math.abs(left[i]), Math.abs(right[i]));
@@ -237,19 +282,22 @@ class TempleSoundEngine {
     return buffer;
   }
 
-  /** Authentic hollow wooden fish (木鱼 / Muyu) physical acoustic model */
   playWoodenFish() {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (this.activeVoices >= MAX_CONCURRENT_VOICES) return;
+    const dest = this.ensureDestination();
+    if (!dest) return;
+    const { ctx, out } = dest;
 
     const trigger = () => {
+      if (this.activeVoices >= MAX_CONCURRENT_VOICES) return;
+      this.activeVoices += 1;
       const now = ctx.currentTime + 0.004;
       const f0 = 385 * (0.975 + Math.random() * 0.05);
 
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(1.15, now);
-      master.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      master.connect(ctx.destination);
+      const voiceBus = ctx.createGain();
+      voiceBus.gain.setValueAtTime(0.95, now);
+      voiceBus.gain.exponentialRampToValueAtTime(0.001, now + 0.145);
+      voiceBus.connect(out);
 
       const bufLen = Math.max(1, Math.floor(ctx.sampleRate * 0.0045));
       const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
@@ -261,9 +309,9 @@ class TempleSoundEngine {
       noise.buffer = noiseBuf;
 
       const modes = [
-        { mul: 1.0, q: 14, gain: 2.2 },
-        { mul: 2.38, q: 20, gain: 0.85 },
-        { mul: 3.72, q: 24, gain: 0.35 },
+        { mul: 1.0, q: 14, gain: 2.0 },
+        { mul: 2.38, q: 20, gain: 0.8 },
+        { mul: 3.72, q: 24, gain: 0.32 },
       ];
 
       modes.forEach(({ mul, q, gain }) => {
@@ -277,7 +325,7 @@ class TempleSoundEngine {
 
         noise.connect(bp);
         bp.connect(g);
-        g.connect(master);
+        g.connect(voiceBus);
       });
 
       noise.start(now);
@@ -287,25 +335,34 @@ class TempleSoundEngine {
       bodyOsc.type = 'sine';
       bodyOsc.frequency.setValueAtTime(f0, now);
       bodyGain.gain.setValueAtTime(0.001, now);
-      bodyGain.gain.linearRampToValueAtTime(0.32, now + 0.003);
+      bodyGain.gain.linearRampToValueAtTime(0.3, now + 0.003);
       bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
 
       bodyOsc.connect(bodyGain);
-      bodyGain.connect(ctx.destination);
+      bodyGain.connect(voiceBus);
       bodyOsc.start(now);
-      bodyOsc.stop(now + 0.085);
+      bodyOsc.stop(now + 0.09);
 
       const tapOsc = ctx.createOscillator();
       const tapGain = ctx.createGain();
       tapOsc.type = 'sine';
       tapOsc.frequency.setValueAtTime(f0 * 2.42, now);
-      tapGain.gain.setValueAtTime(0.14, now);
+      tapGain.gain.setValueAtTime(0.13, now);
       tapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
 
       tapOsc.connect(tapGain);
-      tapGain.connect(ctx.destination);
+      tapGain.connect(voiceBus);
       tapOsc.start(now);
-      tapOsc.stop(now + 0.03);
+      tapOsc.stop(now + 0.035);
+
+      bodyOsc.onended = () => {
+        this.activeVoices = Math.max(0, this.activeVoices - 1);
+        try {
+          voiceBus.disconnect();
+        } catch {
+          // ignore
+        }
+      };
     };
 
     if (ctx.state === 'suspended') {
@@ -315,10 +372,10 @@ class TempleSoundEngine {
     }
   }
 
-  /** Deep bronze temple bell / singing bowl (钵/钟声) */
   playTempleBell() {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    const dest = this.ensureDestination();
+    if (!dest) return;
+    const { ctx, out } = dest;
 
     const now = ctx.currentTime;
     const partials = [
@@ -338,31 +395,43 @@ class TempleSoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.0008, now + decay);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(out);
       osc.start(now);
       osc.stop(now + decay + 0.05);
+      osc.onended = () => {
+        try {
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
     });
   }
 
-  /** Authentic bamboo fortune-stick bundle swish & clatter ("哗啦—哗啦—啪·嗒嗒") */
   playBambooShake() {
-    if (this.muted) return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    const dest = this.ensureDestination();
+    if (!dest) return;
+    const { ctx, out } = dest;
 
     const trigger = () => {
       const buf = this.getOrCreateBambooShakeBuffer(ctx);
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      // Subtle ±2.5% playback-rate variation so consecutive draws feel organically live
       src.playbackRate.value = 0.985 + Math.random() * 0.03;
 
       const gain = ctx.createGain();
       gain.gain.value = 0.95;
 
       src.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(out);
       src.start(ctx.currentTime + 0.005);
+      src.onended = () => {
+        try {
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
     };
 
     if (ctx.state === 'suspended') {
@@ -372,10 +441,10 @@ class TempleSoundEngine {
     }
   }
 
-  /** Ceremonial heavy Cinnabar Seal stamp thud on rice paper (朱砂大印落纸盖章声) */
   playSealStamp() {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    const dest = this.ensureDestination();
+    if (!dest) return;
+    const { ctx, out } = dest;
 
     const trigger = () => {
       const now = ctx.currentTime + 0.005;
@@ -388,9 +457,16 @@ class TempleSoundEngine {
       gain.gain.setValueAtTime(0.42, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(out);
       osc.start(now);
       osc.stop(now + 0.15);
+      osc.onended = () => {
+        try {
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
 
       const bufLen = Math.max(1, Math.floor(ctx.sampleRate * 0.018));
       const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
@@ -412,8 +488,15 @@ class TempleSoundEngine {
 
       noise.connect(lp);
       lp.connect(ng);
-      ng.connect(ctx.destination);
+      ng.connect(out);
       noise.start(now);
+      noise.onended = () => {
+        try {
+          ng.disconnect();
+        } catch {
+          // ignore
+        }
+      };
     };
 
     if (ctx.state === 'suspended') {

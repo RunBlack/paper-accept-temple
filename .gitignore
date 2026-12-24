@@ -6,8 +6,10 @@ dist/
 dist-ssr/
 *.tsbuildinfo
 
-# Runtime local sync state (auto-seeded by server/index.mjs)
+# Runtime local sync state & SQLite databases (auto-created by server/index.mjs)
 data/temple-state.json
+data/*.sqlite
+data/*.sqlite-*
 
 # Tauri Rust build artifacts
 src-tauri/target/

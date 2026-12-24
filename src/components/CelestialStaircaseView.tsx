@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Flame, Crown, Clock, Layers, GraduationCap, Landmark } from 'lucide-react';
 import { CONFERENCE_SHRINES, JOURNAL_SHRINES, SPECIAL_SHRINES } from '../data/shrines';
 import {
@@ -457,6 +457,39 @@ export function CelestialStaircaseView({
   const gradShrine = SPECIAL_SHRINES.find((s) => s.id === 'special-grad') ?? SPECIAL_SHRINES[0];
   const nsfcShrine = SPECIAL_SHRINES.find((s) => s.id === 'special-nsfc') ?? SPECIAL_SHRINES[1];
 
+  const [mobileDomain, setMobileDomain] = useState<string>('all');
+  const [isDesktopStage, setIsDesktopStage] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktopStage(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const matchesMobileDomain = (s: Shrine): boolean => {
+    if (mobileDomain === 'all') return true;
+    const hay = `${s.id} ${s.name} ${s.badge} ${s.blessing}`.toLowerCase();
+    switch (mobileDomain) {
+      case 'ai':
+        return /neurips|icml|iclr|aaai|ijcai|ecml|jmlr|tnnls|neural|eswa|kbs|cyber|tpami/.test(hay);
+      case 'cv':
+        return /cvpr|iccv|eccv|acmmm|icme|siggraph|tog|tvcg|tip|ijcv|tcsvt|tmm|pattern|icassp|c-hall/.test(hay);
+      case 'nlp':
+        return /acl|emnlp|coling|kdd|sigir|www|cikm|wsdm|icdm|sigmod|vldb|tkde|information|csur/.test(hay);
+      case 'sys':
+        return /osdi|sosp|sigcomm|nsdi|mobicom|usenix|sp-ccs|tifs|tosem|tse|icra|t-ro/.test(hay);
+      case 'med':
+        return /miccai|tmi|media|cns|nature|science|urge|apex/.test(hay);
+      default:
+        return true;
+    }
+  };
+
   /** Monumental Double-Eave Imperial Golden Palace (`重檐歇山鎏金镇寺大殿`) flanking the Acceptance Deity */
   const renderSpecialSanctuaryPavilion = (shrine: Shrine, side: 'left' | 'right') => {
     const isGrad = shrine.id === 'special-grad';
@@ -785,146 +818,167 @@ export function CelestialStaircaseView({
 
   return (
     <div className="relative z-10 mx-auto mt-1.5 w-full max-w-[1740px] px-2 pb-8 sm:px-4">
-      {/* Desktop 3D Linear-Perspective Heaven-Ascension Stage (with dedicated lower foreground courtyard below Flight 10!) */}
-      <div className="relative hidden h-[795px] w-full xl:block">
-        <HeavenStairwayCrest
-          title={isEn ? 'CONFERENCES' : '顶会天梯'}
-          subtitle={
-            isEn
-              ? confSortMode === 'ddl'
-                ? 'CCF-A/B · Soonest DDL'
-                : '33 Heavens'
-              : confSortMode === 'ddl'
-                ? 'A/B分级 · 截稿时间序'
-                : '三十三重登天金阶'
-          }
-          align="left"
-          isEn={isEn}
-          confSortMode={confSortMode}
-          onToggleConfSort={setConfSortMode}
-        />
-        <HeavenStairwayCrest
-          title={isEn ? 'JOURNALS' : '顶刊天梯'}
-          subtitle={isEn ? '33 Celestial Tiers' : '三十三重登天金阶'}
-          align="right"
-          isEn={isEn}
-        />
+      {/* Desktop & Scaled-Laptop (1024px+ `lg:block`) 3D Linear-Perspective Heaven-Ascension Stage!
+          Only mounts heavy Canvas/Characters when viewport >= 1024px (eliminates hidden mobile Canvas drain!) */}
+      {isDesktopStage && (
+        <div className="relative hidden h-[735px] w-full origin-top lg:block xl:h-[795px]">
+          <HeavenStairwayCrest
+            title={isEn ? 'CONFERENCES' : '顶会天梯'}
+            subtitle={
+              isEn
+                ? confSortMode === 'ddl'
+                  ? 'CCF-A/B · Soonest DDL'
+                  : '33 Heavens'
+                : confSortMode === 'ddl'
+                  ? 'A/B分级 · 截稿时间序'
+                  : '三十三重登天金阶'
+            }
+            align="left"
+            isEn={isEn}
+            confSortMode={confSortMode}
+            onToggleConfSort={setConfSortMode}
+          />
+          <HeavenStairwayCrest
+            title={isEn ? 'JOURNALS' : '顶刊天梯'}
+            subtitle={isEn ? '33 Celestial Tiers' : '三十三重登天金阶'}
+            align="right"
+            isEn={isEn}
+          />
 
-        {/* Continuous 3D Perspective White-Jade & Molten-Gold Twin Staircases SVG Architecture */}
-        <MonumentalStaircaseSVG
-          activeSide={activeInfo.ladder}
-          activeFlightIdx={activeFlightIdx}
-        />
+          <MonumentalStaircaseSVG
+            activeSide={activeInfo.ladder}
+            activeFlightIdx={activeFlightIdx}
+          />
 
-        {/* Cinema-Grade 60fps Helical Golden Light Ribbons, 3D Halo Rings & Borderless Gold-Foil Mantras */}
-        <DivineLightVFX
-          activeVenueName={localizeShortVenueName(activeInfo.name, lang)}
-          activeTier={activeInfo.tier}
-          activeShrineId={activeInfo.id}
-        />
+          <DivineLightVFX
+            activeVenueName={localizeShortVenueName(activeInfo.name, lang)}
+            activeTier={activeInfo.tier}
+            activeShrineId={activeInfo.id}
+          />
 
-        {/* Enshrined Acceptance Deity, Cloud Reviewers (AC & Reviewer #2), and Dynamic Visiting Pilgrims! */}
-        <TempleCharactersLayer
-          activeVenueName={localizeShortVenueName(activeInfo.name, lang)}
-          activeShrineId={activeInfo.id}
-          wishes={wishes}
-          onMeritEarned={onMeritEarned}
-        />
+          <TempleCharactersLayer
+            activeVenueName={localizeShortVenueName(activeInfo.name, lang)}
+            activeShrineId={activeInfo.id}
+            wishes={wishes}
+            onMeritEarned={onMeritEarned}
+          />
 
-        {/* SUPREME TWIN MILESTONE SANCTUARIES flanking the Acceptance Deity: 毕业神殿 (Left) & 国自然神殿 (Right) */}
-        {gradShrine && renderSpecialSanctuaryPavilion(gradShrine, 'left')}
-        {nsfcShrine && renderSpecialSanctuaryPavilion(nsfcShrine, 'right')}
+          {gradShrine && renderSpecialSanctuaryPavilion(gradShrine, 'left')}
+          {nsfcShrine && renderSpecialSanctuaryPavilion(nsfcShrine, 'right')}
 
-        {/* LEFT 3D ASCENDING STAIRWAY: 33 Top Conferences (CCF-A / CCF-B Ranked & Deadline-Sorted!) */}
-        {renderDiagonalFlights(leftFlightShrines, 'left')}
+          {renderDiagonalFlights(leftFlightShrines, 'left')}
+          {renderDiagonalFlights(rightFlightShrines, 'right')}
 
-        {/* RIGHT 3D ASCENDING STAIRWAY: 33 Top Journals */}
-        {renderDiagonalFlights(rightFlightShrines, 'right')}
+          <div className="absolute -bottom-6 left-1/2 z-30 flex w-[300px] -translate-x-1/2 flex-col items-center xl:w-[328px]">
+            <button
+              type="button"
+              onClick={() => onEnterShrine(activeInfo)}
+              className="group relative flex flex-col items-center rounded-2xl focus-visible:outline-2 focus-visible:outline-[#ffe899] cursor-pointer"
+              title={`点击万卷论文大香炉，立即步入【${activeInfo.name}】上香祈福`}
+            >
+              <div className="pointer-events-none absolute -top-10 h-44 w-44 rounded-full bg-radial from-[#fff2b2]/65 via-[#ffca58]/25 to-transparent blur-xl transition group-hover:scale-110" />
 
-        {/* CENTER FOREGROUND WHITE-JADE DRAGON ALTAR: Grand Paper Incense Censer + Active Shrine Jade Scroll */}
-        <div className="absolute -bottom-6 left-1/2 z-30 flex w-[328px] -translate-x-1/2 flex-col items-center">
-          <button
-            type="button"
-            onClick={() => onEnterShrine(activeInfo)}
-            className="group relative flex flex-col items-center focus:outline-none cursor-pointer"
-            title={`点击万卷论文大香炉，立即步入【${activeInfo.name}】上香祈福`}
-          >
-            <div className="pointer-events-none absolute -top-10 h-44 w-44 rounded-full bg-radial from-[#fff2b2]/65 via-[#ffca58]/25 to-transparent blur-xl transition group-hover:scale-110" />
-
-            <div className="pointer-events-none absolute -top-9 flex gap-3">
-              <span
-                className="h-5 w-5 rounded-full bg-[#fff8dc]/55 blur-sm animate-smoke-drift"
-                style={{ animationDelay: '0s' }}
-              />
-              <span
-                className="h-6 w-6 rounded-full bg-[#fff4c8]/65 blur-sm animate-smoke-drift"
-                style={{ animationDelay: '1.1s' }}
-              />
-              <span
-                className="h-5 w-5 rounded-full bg-[#fff8dc]/55 blur-sm animate-smoke-drift"
-                style={{ animationDelay: '2.2s' }}
-              />
-            </div>
-
-            <div className="relative z-10 -mb-8 flex items-end justify-center gap-2.5">
-              <div className="flex flex-col items-center">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#ff6a1a] shadow-[0_0_8px_#ff8c38]" />
-                <span className="h-8 w-[2.5px] bg-gradient-to-b from-[#fff0b3] to-[#9e221b]" />
+              <div className="pointer-events-none absolute -top-9 flex gap-3">
+                <span
+                  className="h-5 w-5 rounded-full bg-[#fff8dc]/55 blur-sm animate-smoke-drift"
+                  style={{ animationDelay: '0s' }}
+                />
+                <span
+                  className="h-6 w-6 rounded-full bg-[#fff4c8]/65 blur-sm animate-smoke-drift"
+                  style={{ animationDelay: '1.1s' }}
+                />
+                <span
+                  className="h-5 w-5 rounded-full bg-[#fff8dc]/55 blur-sm animate-smoke-drift"
+                  style={{ animationDelay: '2.2s' }}
+                />
               </div>
-              <div className="flex flex-col items-center">
-                <span className="h-2 w-2 rounded-full bg-[#ff7b24] shadow-[0_0_10px_#ffa248]" />
-                <span className="h-11 w-[3px] bg-gradient-to-b from-[#fff7d1] to-[#9e221b]" />
+
+              <div className="relative z-10 -mb-8 flex items-end justify-center gap-2.5">
+                <div className="flex flex-col items-center">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#ff6a1a] shadow-[0_0_8px_#ff8c38]" />
+                  <span className="h-8 w-[2.5px] bg-gradient-to-b from-[#fff0b3] to-[#9e221b]" />
+                </div>
+                <div className="flex flex-col items-center">
+                  <span className="h-2 w-2 rounded-full bg-[#ff7b24] shadow-[0_0_10px_#ffa248]" />
+                  <span className="h-11 w-[3px] bg-gradient-to-b from-[#fff7d1] to-[#9e221b]" />
+                </div>
+                <div className="flex flex-col items-center">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#ff6a1a] shadow-[0_0_8px_#ff8c38]" />
+                  <span className="h-8 w-[2.5px] bg-gradient-to-b from-[#fff0b3] to-[#9e221b]" />
+                </div>
               </div>
-              <div className="flex flex-col items-center">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#ff6a1a] shadow-[0_0_8px_#ff8c38]" />
-                <span className="h-8 w-[2.5px] bg-gradient-to-b from-[#fff0b3] to-[#9e221b]" />
+
+              <img
+                src={`${import.meta.env.BASE_URL}censer-bronze.png`}
+                alt="万卷论文大香炉"
+                width={144}
+                height={144}
+                draggable={false}
+                className="relative z-20 h-32 w-32 object-contain drop-shadow-[0_14px_20px_rgba(52,24,4,0.65)] transition duration-200 group-hover:scale-105 xl:h-36 xl:w-36"
+              />
+
+              <div className="relative z-30 -mt-2.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-[#ffe899] bg-gradient-to-r from-[#8c1b12] via-[#bd281c] to-[#8c1b12] px-4 py-1 text-xs font-extrabold text-[#fff9e8] shadow-[0_6px_18px_rgba(95,22,12,0.55)] transition group-hover:brightness-110">
+                <Flame className="h-3.5 w-3.5 shrink-0 text-[#ffe899]" />
+                <span>{isEn ? 'Grand Paper Censer · Offer Incense' : '万卷论文大香炉 · 步入上香'}</span>
               </div>
-            </div>
+            </button>
 
-            <img
-              src={`${import.meta.env.BASE_URL}censer-bronze.png`}
-              alt="万卷论文大香炉"
-              draggable={false}
-              className="relative z-20 h-36 w-36 object-contain drop-shadow-[0_14px_20px_rgba(52,24,4,0.65)] transition duration-200 group-hover:scale-105"
-            />
-
-            <div className="relative z-30 -mt-2.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-[#ffe899] bg-gradient-to-r from-[#8c1b12] via-[#bd281c] to-[#8c1b12] px-4 py-1 text-xs font-extrabold text-[#fff9e8] shadow-[0_6px_18px_rgba(95,22,12,0.55)] transition group-hover:brightness-110">
-              <Flame className="h-3.5 w-3.5 shrink-0 text-[#ffe899]" />
-              <span>{isEn ? 'Grand Paper Censer · Offer Incense' : '万卷论文大香炉 · 步入上香'}</span>
+            <div className="mt-1.5 w-full rounded-xl border border-[#e8bc5a] bg-gradient-to-b from-[#fffdf7]/96 to-[#f5e3b8]/96 px-3 py-1.5 text-center shadow-[0_6px_18px_rgba(78,40,6,0.28)]">
+              <div className="font-venue flex items-center justify-center gap-1.5 text-[11.5px] font-extrabold text-[#381205]">
+                <span className="shrink-0 rounded bg-[#a82218] px-1.5 py-0.5 text-[10px] text-[#fff8eb]">
+                  {activeInfo.ladder === 'special'
+                    ? isEn
+                      ? 'Supreme'
+                      : '镇寺圣殿'
+                    : activeInfo.ladder === 'conference'
+                      ? activeInfo.tier === 33
+                        ? isEn
+                          ? 'Apex·33'
+                          : '顶会·33重'
+                        : `CCF-${getConferenceRankTag(activeInfo)}`
+                      : isEn
+                        ? `J·Tier ${activeInfo.tier}`
+                        : `顶刊·第${activeInfo.tier}重`}
+                </span>
+                <span className="truncate">{localizeShortVenueName(activeInfo.name, lang)}</span>
+                <span className="shrink-0 text-[#9e5810]">
+                  · {isEn ? 'Incense' : '香火'} {activeCount.toLocaleString()}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[10.5px] font-medium text-[#693610]">
+                {formatCcfddlCountdown(ccfddlMap[activeInfo.id], lang) ?? activeMeta.blessing}
+              </p>
             </div>
-          </button>
-
-          <div className="mt-1.5 w-full rounded-xl border border-[#e8bc5a] bg-gradient-to-b from-[#fffdf7]/96 to-[#f5e3b8]/96 px-3 py-1.5 text-center shadow-[0_6px_18px_rgba(78,40,6,0.28)]">
-            <div className="font-venue flex items-center justify-center gap-1.5 text-[11.5px] font-extrabold text-[#381205]">
-              <span className="shrink-0 rounded bg-[#a82218] px-1.5 py-0.5 text-[10px] text-[#fff8eb]">
-                {activeInfo.ladder === 'special'
-                  ? isEn
-                    ? 'Supreme'
-                    : '镇寺圣殿'
-                  : activeInfo.ladder === 'conference'
-                    ? activeInfo.tier === 33
-                      ? isEn
-                        ? 'Apex·33'
-                        : '顶会·33重'
-                      : `CCF-${getConferenceRankTag(activeInfo)}`
-                    : isEn
-                      ? `J·Tier ${activeInfo.tier}`
-                      : `顶刊·第${activeInfo.tier}重`}
-              </span>
-              <span className="truncate">{localizeShortVenueName(activeInfo.name, lang)}</span>
-              <span className="shrink-0 text-[#9e5810]">
-                · {isEn ? 'Incense' : '香火'} {activeCount.toLocaleString()}
-              </span>
-            </div>
-            <p className="mt-0.5 truncate text-[10.5px] font-medium text-[#693610]">
-              {formatCcfddlCountdown(ccfddlMap[activeInfo.id], lang) ?? activeMeta.blessing}
-            </p>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Responsive Mobile / Tablet Stacked Ascending Staircases (< 1280px) */}
-      <div className="space-y-4 pt-2 pb-6 xl:hidden">
+      {/* Responsive Mobile / Tablet Stacked Ascending Staircases (< 1024px `lg:hidden`) */}
+      <div className="space-y-4 pt-2 pb-6 lg:hidden">
+        {/* Domain Filter Pills for fast mobile discovery across 68 sanctuaries */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {[
+            { id: 'all', zh: '全部 68 殿', en: 'All 68' },
+            { id: 'ai', zh: 'AI · 机器学习', en: 'AI / ML' },
+            { id: 'cv', zh: '视觉 · 多媒体', en: 'CV / Media' },
+            { id: 'nlp', zh: 'NLP · 数据检索', en: 'NLP / Data' },
+            { id: 'sys', zh: '系统 · 网络安全', en: 'Sys / Sec' },
+            { id: 'med', zh: '医学 · 综合顶刊', en: 'Med / CNS' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMobileDomain(tab.id)}
+              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                mobileDomain === tab.id
+                  ? 'border-[#ffe899] bg-[#b52519] text-[#fff9eb] shadow'
+                  : 'border-[#ffe28a]/30 bg-black/35 text-[#e6cfa5]'
+              }`}
+            >
+              {isEn ? tab.en : tab.zh}
+            </button>
+          ))}
+        </div>
         {/* Supreme Twin Milestone Sanctuaries Banner on Mobile / Tablet */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {SPECIAL_SHRINES.map((shrine) => {
@@ -1016,7 +1070,7 @@ export function CelestialStaircaseView({
                           : 'grid-cols-4'
                   }`}
                 >
-                  {(rows[idx] ?? []).map((s) => {
+                  {((rows[idx] ?? []).filter(matchesMobileDomain)).map((s) => {
                     const active = s.id === activeInfo.id;
                     const rank = getConferenceRankTag(s);
                     const ddl =

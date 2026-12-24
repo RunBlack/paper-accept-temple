@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -7,9 +7,12 @@ import {
   Flame,
   GraduationCap,
   Landmark,
+  MessageSquarePlus,
   RefreshCw,
+  Share2,
   ShieldCheck,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { drawShrineFortune } from '../data/fortunes';
 import { CONFERENCE_SHRINES, JOURNAL_SHRINES, SPECIAL_SHRINES } from '../data/shrines';
@@ -27,10 +30,13 @@ import {
   localizeVenueName,
   useLang,
 } from '../lib/i18n';
-import { generateFortunePosterDataUrl } from '../lib/poster';
+import { generateFortunePosterBlob } from '../lib/poster';
 import { soundEngine } from '../lib/sound';
-import { FortuneTube3D, type DivinationPhase } from './FortuneTube3D';
-import type { Fortune, Shrine } from '../types';
+import type { Fortune, ForumAttachmentCard, OracleIntentId, Shrine } from '../types';
+
+export type DivinationPhase = 'idle' | 'shaking' | 'dropping' | 'revealed';
+
+const LazyFortuneTube3D = lazy(() => import('./FortuneTube3D'));
 
 interface FortuneHallProps {
   selectedShrine: Shrine;
@@ -38,46 +44,113 @@ interface FortuneHallProps {
   onBackToCourtyard: () => void;
   ccfddlMap?: Record<string, CcfddlConference>;
   onMeritEarned: (delta: number) => void;
+  onShareToForum?: (card: ForumAttachmentCard) => void;
 }
 
 interface DivinationIntention {
-  id: string;
+  id: OracleIntentId;
   labelZh: string;
   descZh: string;
   labelEn: string;
   descEn: string;
 }
 
-const INTENTIONS: DivinationIntention[] = [
-  {
-    id: 'accept',
-    labelZh: '问一投录用',
-    descZh: '初审顺遂 · 直通录用',
-    labelEn: 'First-Try Accept',
-    descEn: 'Smooth review · Direct Accept',
-  },
-  {
-    id: 'rebuttal',
-    labelZh: '问返修翻盘',
-    descZh: 'Rebuttal / 大修逆转',
-    labelEn: 'Rebuttal Comeback',
-    descEn: 'Turn borderline into Accept',
-  },
-  {
-    id: 'exp',
-    labelZh: '问实验收敛',
-    descZh: '炼丹出圣 · 指标夺魁',
-    labelEn: 'SOTA Convergence',
-    descEn: 'Zero OOM · Beat all baselines',
-  },
-  {
-    id: 'reviewer',
-    labelZh: '问审稿贵人',
-    descZh: '主编慧眼 · 审稿慈悲',
-    labelEn: 'Merciful Reviewers',
-    descEn: 'Champion AC/AE · Kind peers',
-  },
-];
+function getShrineIntentions(shrineId: string): DivinationIntention[] {
+  if (shrineId === 'special-grad') {
+    return [
+      {
+        id: 'accept',
+        labelZh: '问盲审全优',
+        descZh: '查重达标 · 外审 AAA',
+        labelEn: 'All-A Blind Review',
+        descEn: 'Clean check · AAA reviews',
+      },
+      {
+        id: 'rebuttal',
+        labelZh: '问修改顺遂',
+        descZh: '专家认可 · 定稿无忧',
+        labelEn: 'Smooth Revision',
+        descEn: 'Quick polish · Advisor sign-off',
+      },
+      {
+        id: 'exp',
+        labelZh: '问章节收官',
+        descZh: '图表齐备 · 逻辑自洽',
+        labelEn: 'Thesis Completion',
+        descEn: 'Cohesive chapters & tables',
+      },
+      {
+        id: 'reviewer',
+        labelZh: '问答辩贵人',
+        descZh: '全票通过 · 准时拨穗',
+        labelEn: 'Defense Approval',
+        descEn: 'Unanimous committee pass',
+      },
+    ];
+  }
+  if (shrineId === 'special-nsfc') {
+    return [
+      {
+        id: 'accept',
+        labelZh: '问首报立项',
+        descZh: '五审全 A · 八月高中',
+        labelEn: 'First-Try Funded',
+        descEn: 'All-A mail reviews · Approved',
+      },
+      {
+        id: 'rebuttal',
+        labelZh: '问打磨重报',
+        descZh: '补齐短板 · 上会翻盘',
+        labelEn: 'Resubmission Win',
+        descEn: 'Upgraded proposal · Panel win',
+      },
+      {
+        id: 'exp',
+        labelZh: '问研究基础',
+        descZh: '预研扎实 · 路线清晰',
+        labelEn: 'Solid Prelim Data',
+        descEn: 'Compelling roadmap & proof',
+      },
+      {
+        id: 'reviewer',
+        labelZh: '问函评伯乐',
+        descZh: '专家共鸣 · 强推上会',
+        labelEn: 'Champion Panelist',
+        descEn: 'Strong Grade-A endorsement',
+      },
+    ];
+  }
+  return [
+    {
+      id: 'accept',
+      labelZh: '问一投录用',
+      descZh: '初审顺遂 · 直通录用',
+      labelEn: 'First-Try Accept',
+      descEn: 'Smooth review · Direct Accept',
+    },
+    {
+      id: 'rebuttal',
+      labelZh: '问返修翻盘',
+      descZh: 'Rebuttal / 大修逆转',
+      labelEn: 'Rebuttal Comeback',
+      descEn: 'Turn borderline into Accept',
+    },
+    {
+      id: 'exp',
+      labelZh: '问实验收敛',
+      descZh: '炼丹出圣 · 指标夺魁',
+      labelEn: 'SOTA Convergence',
+      descEn: 'Zero OOM · Beat all baselines',
+    },
+    {
+      id: 'reviewer',
+      labelZh: '问审稿贵人',
+      descZh: '主编慧眼 · 审稿慈悲',
+      labelEn: 'Merciful Reviewers',
+      descEn: 'Champion AC/AE · Kind peers',
+    },
+  ];
+}
 
 function ImperialScrollRoller({ top = false }: { top?: boolean }) {
   return (
@@ -154,6 +227,7 @@ export function FortuneHall({
   onBackToCourtyard,
   ccfddlMap = {},
   onMeritEarned,
+  onShareToForum,
 }: FortuneHallProps) {
   const { lang } = useLang();
   const isEn = lang === 'en';
@@ -161,16 +235,28 @@ export function FortuneHall({
   const shrineDisplayName = localizeVenueName(selectedShrine.name, lang);
   const shrineShortName = localizeShortVenueName(selectedShrine.name, lang);
 
+  const intentions = getShrineIntentions(selectedShrine.id);
   const [phase, setPhase] = useState<DivinationPhase>('idle');
-  const [intention, setIntention] = useState<DivinationIntention>(INTENTIONS[0]);
+  const [intentionId, setIntentionId] = useState<OracleIntentId>('accept');
+  const intention = intentions.find((item) => item.id === intentionId) ?? intentions[0];
   const [rawFortune, setRawFortune] = useState<Fortune | null>(null);
   const [sealStamped, setSealStamped] = useState(false);
   const [cleanseCount, setCleanseCount] = useState(0);
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
+  const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
+  const [showPosterModal, setShowPosterModal] = useState(false);
   const [drawKey, setDrawKey] = useState(0);
 
   const ribbonRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
+  const blobUrlRef = useRef<string | null>(null);
+
+  const revokePosterUrl = useCallback(() => {
+    if (blobUrlRef.current && blobUrlRef.current.startsWith('blob:')) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+  }, []);
 
   const fortune = rawFortune ? localizeFortune(rawFortune, selectedShrine, lang) : null;
   const isCleansed = Boolean(fortune?.needsCleansing && cleanseCount >= 9);
@@ -181,17 +267,23 @@ export function FortuneHall({
   };
 
   useEffect(() => {
-    return () => clearRitualTimers();
-  }, []);
+    return () => {
+      clearRitualTimers();
+      revokePosterUrl();
+    };
+  }, [revokePosterUrl]);
 
   useEffect(() => {
     clearRitualTimers();
+    revokePosterUrl();
     setPhase('idle');
     setRawFortune(null);
     setSealStamped(false);
     setPosterUrl(null);
+    setPosterBlob(null);
+    setShowPosterModal(false);
     setCleanseCount(0);
-  }, [selectedShrine.id]);
+  }, [selectedShrine.id, revokePosterUrl]);
 
   const scrollRibbon = (dir: -1 | 1) => {
     ribbonRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
@@ -200,11 +292,14 @@ export function FortuneHall({
   const drawFortune = useCallback(() => {
     if (phase === 'shaking' || phase === 'dropping') return;
     clearRitualTimers();
+    revokePosterUrl();
 
-    const picked = drawShrineFortune(selectedShrine);
+    const picked = drawShrineFortune(selectedShrine, intentionId, rawFortune?.id);
     setRawFortune(picked);
     setSealStamped(false);
     setPosterUrl(null);
+    setPosterBlob(null);
+    setShowPosterModal(false);
     setCleanseCount(0);
     setPhase('shaking');
     soundEngine.playBambooShake();
@@ -226,7 +321,7 @@ export function FortuneHall({
     }, 3240);
 
     timersRef.current = [t1, t2, t3];
-  }, [phase, selectedShrine, onMeritEarned]);
+  }, [phase, selectedShrine, intentionId, rawFortune?.id, onMeritEarned, revokePosterUrl]);
 
   const handleCleanseKnock = () => {
     if (!fortune?.needsCleansing || isCleansed) return;
@@ -240,14 +335,46 @@ export function FortuneHall({
     }
   };
 
-  const handleDownloadPoster = () => {
+  const handleDownloadPoster = async () => {
     if (!fortune) return;
-    const url = generateFortunePosterDataUrl(fortune, shrineDisplayName, isCleansed, lang);
+    revokePosterUrl();
+    const intentionText = isEn ? intention.labelEn : intention.labelZh;
+    const { blob, url } = await generateFortunePosterBlob(
+      fortune,
+      shrineShortName,
+      isCleansed,
+      lang,
+      intentionText,
+    );
+    if (url.startsWith('blob:')) {
+      blobUrlRef.current = url;
+    }
+    setPosterBlob(blob);
     setPosterUrl(url);
+    setShowPosterModal(true);
+
+    // Attempt automatic download on desktop browsers; mobile/iOS users can also long-press or share from modal!
     const link = document.createElement('a');
-    link.download = `AcceptTemple-${shrineDisplayName}-Oracle.png`;
+    link.download = `AcceptTemple-${shrineShortName}-Oracle.png`;
     link.href = url;
     link.click();
+  };
+
+  const handleNativeSharePoster = async () => {
+    if (!posterBlob || typeof navigator === 'undefined' || !navigator.share) return;
+    try {
+      const file = new File([posterBlob], `AcceptTemple-${shrineShortName}.png`, {
+        type: 'image/png',
+      });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: fortune?.title ?? 'ACCEPT Temple Oracle',
+          files: [file],
+        });
+      }
+    } catch {
+      // User cancelled share sheet
+    }
   };
 
   const currentLadderList =
@@ -514,14 +641,14 @@ export function FortuneHall({
 
           {/* 4 Ceremonial Divination Intentions */}
           <div className="relative z-10 mt-2.5 grid grid-cols-2 gap-1.5">
-            {INTENTIONS.map((item) => {
+            {intentions.map((item) => {
               const active = item.id === intention.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   disabled={phase === 'shaking' || phase === 'dropping'}
-                  onClick={() => setIntention(item)}
+                  onClick={() => setIntentionId(item.id)}
                   className={`rounded-xl border px-2.5 py-1.5 text-left transition cursor-pointer ${
                     active
                       ? 'border-[#ffe696] bg-gradient-to-br from-[#8f2117]/90 to-[#5c120b]/90 shadow-[0_0_12px_rgba(255,212,96,0.28)]'
@@ -539,14 +666,25 @@ export function FortuneHall({
             })}
           </div>
 
-          {/* 3D Interactive Rosewood & Cloisonné-Gold Cylinder */}
+          {/* 3D Interactive Rosewood & Cloisonné-Gold Cylinder (Lazy-loaded async Three.js chunk!) */}
           <div className="relative w-full">
-            <FortuneTube3D
-              phase={phase}
-              stickGradeLabel={stickGradeZh}
-              stickCodeLabel={shortSlipCodeZh}
-              onClickTube={drawFortune}
-            />
+            <Suspense
+              fallback={
+                <div className="flex h-[265px] w-full flex-col items-center justify-center sm:h-[295px]">
+                  <div className="h-12 w-12 animate-spin rounded-full border-2 border-[#ffe899]/30 border-t-[#ffe899]" />
+                  <p className="mt-2.5 text-xs text-[#e6cfa5]">
+                    {isEn ? 'Summoning 3D Rosewood Cylinder...' : '正在请出紫檀鎏金 3D 签筒...'}
+                  </p>
+                </div>
+              }
+            >
+              <LazyFortuneTube3D
+                phase={phase}
+                stickGradeLabel={stickGradeZh}
+                stickCodeLabel={shortSlipCodeZh}
+                onClickTube={drawFortune}
+              />
+            </Suspense>
 
             <div className="pointer-events-none -mt-2.5 flex justify-center">
               <span
@@ -914,7 +1052,7 @@ export function FortuneHall({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={drawFortune}
@@ -923,9 +1061,29 @@ export function FortuneHall({
                           <RefreshCw className="h-3.5 w-3.5" />
                           {isEn ? 'Draw Again' : '再求一签'}
                         </button>
+                        {onShareToForum && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onShareToForum({
+                                type: 'fortune',
+                                shrineId: selectedShrine.id,
+                                shrineName: selectedShrine.name,
+                                title: fortune.title,
+                                subtitle: `${fortune.code}（${displayGradeText} · ${intentionLabel}）`,
+                                badge: isEn ? 'Oracle Slip' : '天命灵签',
+                                body: fortune.poem.join(' '),
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#9e2217]/50 bg-[#9e2217]/12 px-3 py-1.5 text-xs font-extrabold text-[#7d1910] transition hover:bg-[#9e2217]/20 cursor-pointer"
+                          >
+                            <MessageSquarePlus className="h-3.5 w-3.5" />
+                            {isEn ? 'Share to Forum' : '晒签到论道广场'}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={handleDownloadPoster}
+                          onClick={() => void handleDownloadPoster()}
                           className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2e1c10] via-[#452a17] to-[#2e1c10] px-3.5 py-1.5 text-xs font-extrabold text-[#ffe696] shadow transition hover:brightness-115 cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5" />
@@ -937,8 +1095,8 @@ export function FortuneHall({
                     {posterUrl && (
                       <p className="mt-1.5 text-right text-[11px] font-semibold text-[#7c4e1d]">
                         {isEn
-                          ? '✦ Exported high-res rice-paper PNG poster (760×1080)!'
-                          : '✦ 已导出高清洒金宣纸海报（760×1080 PNG）！'}
+                          ? '✦ High-res rice-paper poster ready (760×1080 PNG)!'
+                          : '✦ 已生成高清洒金宣纸海报（760×1080 PNG，手机可预览长按保存）！'}
                       </p>
                     )}
                   </div>
@@ -950,6 +1108,63 @@ export function FortuneHall({
           )}
         </div>
       </div>
+
+      {/* Mobile / iOS Safari Friendly Poster Preview & Share Modal */}
+      {showPosterModal && posterUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setShowPosterModal(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div className="glass-hud relative flex max-h-[92vh] w-full max-w-md flex-col items-center rounded-3xl p-4 sm:p-5">
+            <div className="mb-3 flex w-full items-center justify-between">
+              <span className="font-venue text-sm font-bold text-[#ffe8a3]">
+                {isEn ? 'Rice-Paper Oracle Poster (760×1080)' : '洒金宣纸灵签海报（手机可长按图片保存）'}
+              </span>
+              <button
+                type="button"
+                aria-label="Close preview"
+                onClick={() => setShowPosterModal(false)}
+                className="rounded-lg p-1 text-[#d4bc94] hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto rounded-xl border border-[#ffe28a]/35 bg-black/30 p-1.5">
+              <img
+                src={posterUrl}
+                alt={fortune?.title ?? 'Oracle Poster'}
+                className="max-h-[66vh] w-auto rounded-lg object-contain"
+              />
+            </div>
+
+            <div className="mt-3 flex w-full items-center justify-end gap-2">
+              {typeof navigator !== 'undefined' && 'share' in navigator && posterBlob && (
+                <button
+                  type="button"
+                  onClick={() => void handleNativeSharePoster()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#ffe28a]/40 bg-[#ffe28a]/15 px-3.5 py-2 text-xs font-bold text-[#ffe8a3] hover:bg-[#ffe28a]/25 cursor-pointer"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  {isEn ? 'System Share' : '系统分享 / 存相册'}
+                </button>
+              )}
+              <a
+                href={posterUrl}
+                download={`AcceptTemple-${shrineShortName}-Oracle.png`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#f5d77f] px-4 py-2 text-xs font-extrabold text-[#1c1208] shadow hover:brightness-105"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {isEn ? 'Download PNG' : '下载高清 PNG'}
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

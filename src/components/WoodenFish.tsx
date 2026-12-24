@@ -129,11 +129,15 @@ export function WoodenFish({
     [selectedShrine, isEn],
   );
 
-  // Rotate zen couplet on right flanking panel every 5s
+  // Rotate zen couplet on right flanking panel every 5s (using active language pool length!)
   useEffect(() => {
-    const t = setInterval(() => setMantraIdx((i) => (i + 1) % ZEN_COUPLETS.length), 5000);
+    const poolLen = isEn ? ZEN_COUPLETS_EN.length : ZEN_COUPLETS.length;
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setMantraIdx((i) => (i + 1) % poolLen);
+    }, 5000);
     return () => clearInterval(t);
-  }, []);
+  }, [isEn]);
 
   // Automatically reset today's knock count at midnight if page stays open across days
   useEffect(() => {
@@ -205,10 +209,11 @@ export function WoodenFish({
     }, 1100);
   }, [onKnock, customText, shrineTexts.pool, trackedDate]);
 
-  // Auto-knock timer
+  // Auto-knock timer (pauses silently while tab is hidden in background to save CPU/battery)
   useEffect(() => {
     if (!autoKnock) return;
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       triggerKnock();
     }, autoSpeedMs);
     return () => clearInterval(timer);
@@ -613,7 +618,27 @@ export function WoodenFish({
                     : 'Reviewer #1: 8 · Reviewer #2: 8 (已被 108 下功德感化) · Reviewer #3: 8'}
                 </p>
                 <p className="mt-2">
-                  {isEn ? (
+                  {selectedShrine.id === 'special-grad' ? (
+                    isEn ? (
+                      <>
+                        Congratulations on completing <strong>108 mindful knocks</strong> today! May your dissertation pass blind review with <strong>All-A honors</strong> and unanimous oral defense approval!
+                      </>
+                    ) : (
+                      <>
+                        恭喜施主今日虔诚敲满 <strong>108 下</strong>！百八烦恼尽消，愿你的学位论文双盲外审 <strong>全优 AAA</strong>、答辩全票通过顺利拨穗拿双证！
+                      </>
+                    )
+                  ) : selectedShrine.id === 'special-nsfc' ? (
+                    isEn ? (
+                      <>
+                        Congratulations on completing <strong>108 mindful knocks</strong> today! May your <strong>NSFC Grant</strong> proposal win All-A mail reviews and full research funding!
+                      </>
+                    ) : (
+                      <>
+                        恭喜施主今日虔诚敲满 <strong>108 下</strong>！百八烦恼尽消，愿你的国家自然科学基金本子 <strong>函评五审全 A</strong>、金秋八月稳稳获批立项！
+                      </>
+                    )
+                  ) : isEn ? (
                     <>
                       Congratulations on completing <strong>108 mindful knocks</strong> today! May your next{' '}
                       <strong>{shrineDisplayName}</strong> submission receive this exact{' '}
@@ -631,7 +656,17 @@ export function WoodenFish({
 
               <div className="mt-5 flex items-center justify-center gap-3">
                 <div className="cinnabar-seal -rotate-6 px-3 py-1 font-calligraphy text-xl">
-                  {isEn ? 'ACCEPTED' : '准予录用'}
+                  {selectedShrine.id === 'special-grad'
+                    ? isEn
+                      ? 'GRADUATED'
+                      : '准予毕业'
+                    : selectedShrine.id === 'special-nsfc'
+                      ? isEn
+                        ? 'FUNDED'
+                        : '准予立项'
+                      : isEn
+                        ? 'ACCEPTED'
+                        : '准予录用'}
                 </div>
                 <button
                   type="button"

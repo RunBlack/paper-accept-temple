@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:server": "node server/index.mjs",
+    "dev:server": "node server/index.mjs --dev",
     "sync:ccfddl": "node scripts/sync-ccfddl.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
