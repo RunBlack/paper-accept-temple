@@ -25,14 +25,12 @@ import {
   createPost,
   createReply,
   ForumApiError,
-  getAuthStatus,
   listPosts,
   listReplies,
   report,
 } from '../lib/forumApi';
 import { localizeShortVenueName, localizeVenueName, useLang } from '../lib/i18n';
 import { soundEngine } from '../lib/sound';
-import { ProfileModal } from './ProfileModal';
 import type {
   ForumAttachmentCard,
   ForumAuthStatus,
@@ -40,11 +38,13 @@ import type {
   ForumPost,
   ForumReply,
   Shrine,
-  UserProfile,
 } from '../types';
 
 interface ForumHallProps {
   selectedShrine: Shrine;
+  authStatus: ForumAuthStatus;
+  onOpenProfileModal: () => void;
+  onAuthStatusUpdate?: React.Dispatch<React.SetStateAction<ForumAuthStatus>>;
   initialFilterShrineId?: string;
   draftAttachment?: ForumAttachmentCard | null;
   onClearDraftAttachment?: () => void;
@@ -170,6 +170,9 @@ function StructuredAttachmentView({
 
 export function ForumHall({
   selectedShrine,
+  authStatus,
+  onOpenProfileModal,
+  onAuthStatusUpdate,
   initialFilterShrineId,
   draftAttachment,
   onClearDraftAttachment,
@@ -177,14 +180,6 @@ export function ForumHall({
 }: ForumHallProps) {
   const { lang } = useLang();
   const isEn = lang === 'en';
-
-  const [authStatus, setAuthStatus] = useState<ForumAuthStatus>({
-    mode: 'static',
-    githubConfigured: false,
-    devLoginEnabled: true,
-    user: null,
-  });
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Feed filters & pagination
   const [filterShrineId, setFilterShrineId] = useState<string>(initialFilterShrineId ?? '');
@@ -266,10 +261,6 @@ export function ForumHall({
     onClearDraftAttachment?.();
   }, [draftAttachment, isEn, onClearDraftAttachment, postTitle, selectedShrine.id]);
 
-  useEffect(() => {
-    void getAuthStatus().then(setAuthStatus).catch(() => undefined);
-  }, []);
-
   const loadFeed = useCallback(
     async (reset = true, cursorArg?: string) => {
       const seq = ++feedReqSeqRef.current;
@@ -288,7 +279,7 @@ export function ForumHall({
           limit: 15,
         });
         if (seq !== feedReqSeqRef.current) return;
-        setAuthStatus((prev) => ({ ...prev, mode: page.mode }));
+        onAuthStatusUpdate?.((prev) => ({ ...prev, mode: page.mode }));
         setPosts((prev) => (reset ? page.items : [...prev, ...page.items]));
         setNextCursor(page.nextCursor);
       } catch (err) {
@@ -301,7 +292,7 @@ export function ForumHall({
         }
       }
     },
-    [filterShrineId, filterTag, appliedSearch],
+    [filterShrineId, filterTag, appliedSearch, onAuthStatusUpdate],
   );
 
   useEffect(() => {
@@ -355,7 +346,7 @@ export function ForumHall({
   const handlePublishPost = async () => {
     if (publishing) return;
     if (!authStatus.user) {
-      setProfileModalOpen(true);
+      onOpenProfileModal();
       return;
     }
     setComposerError(null);
@@ -394,7 +385,7 @@ export function ForumHall({
   const handlePublishReply = async () => {
     if (!activePost || submittingReply || !replyBody.trim()) return;
     if (!authStatus.user) {
-      setProfileModalOpen(true);
+      onOpenProfileModal();
       return;
     }
     const targetPostId = activePost.id;
@@ -462,13 +453,9 @@ export function ForumHall({
     }));
   }, [replies]);
 
-  const handleUserUpdated = (nextUser: UserProfile | null) => {
-    setAuthStatus((prev) => ({ ...prev, user: nextUser }));
-  };
-
   return (
     <div className="space-y-4">
-      {/* Top Banner: Unified Community + 68 Sanctuary Entryways + Identity Bar */}
+      {/* Top Banner: Unified Community + 68 Sanctuary Entryways */}
       <div className="glass-hud flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:p-5">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -507,35 +494,26 @@ export function ForumHall({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setProfileModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#ffe28a]/35 bg-black/35 px-3.5 py-2 text-xs font-bold text-[#fff4dc] transition hover:bg-[#ffe28a]/15 cursor-pointer"
+            onClick={onOpenProfileModal}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#ffe28a]/30 bg-black/30 px-3 py-2 text-xs font-bold text-[#ebd7b5] transition hover:bg-[#ffe28a]/15 cursor-pointer"
           >
-            {authStatus.user ? (
-              <>
-                <span>
-                  {AVATAR_PRESETS.find((a) => a.id === authStatus.user?.avatarPreset)?.emoji ?? '🎓'}
-                </span>
-                <span>{authStatus.user.nickname}</span>
-                <span className="font-mono text-[10.5px] text-[#d4bc94]">
-                  #{authStatus.user.shortCode}
-                </span>
-                {authStatus.user.githubLogin && authStatus.user.showGithubBadge && (
-                  <Github className="h-3.5 w-3.5 text-emerald-300" />
-                )}
-              </>
-            ) : (
-              <>
-                <UserCircle2 className="h-4 w-4 text-[#ffe8a3]" />
-                <span>{isEn ? 'Set Persona / GitHub Login' : '设置道号 / GitHub 关联'}</span>
-              </>
-            )}
+            <UserCircle2 className="h-4 w-4 text-[#ffe8a3]" />
+            <span>
+              {authStatus.user
+                ? isEn
+                  ? 'Edit Persona'
+                  : '编辑名片'
+                : isEn
+                  ? 'Sign In / GitHub'
+                  : '登录 / 设道号'}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => {
               if (!authStatus.user) {
-                setProfileModalOpen(true);
+                onOpenProfileModal();
               } else {
                 setPostShrineId(filterShrineId || selectedShrine.id);
                 setComposerOpen((prev) => !prev);
@@ -1231,13 +1209,6 @@ export function ForumHall({
           </div>
         </div>
       )}
-
-      <ProfileModal
-        open={profileModalOpen}
-        authStatus={authStatus}
-        onClose={() => setProfileModalOpen(false)}
-        onAuthChanged={handleUserUpdated}
-      />
     </div>
   );
 }

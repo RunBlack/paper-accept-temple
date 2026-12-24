@@ -16,7 +16,9 @@ import {
   Share2,
   EyeOff,
   Eye,
+  Github,
   MessageSquareText,
+  UserCircle2,
   X,
 } from 'lucide-react';
 import { CONFERENCE_SHRINES, SHRINES } from './data/shrines';
@@ -28,6 +30,7 @@ import {
   submitIncense,
   submitVow,
 } from './lib/api';
+import { AVATAR_PRESETS, getAuthStatus } from './lib/forumApi';
 import { fetchCcfddlMap, type CcfddlConference } from './lib/ccfddl';
 import { localizeShrineMeta, localizeVenueName, useLang } from './lib/i18n';
 import { soundEngine } from './lib/sound';
@@ -35,7 +38,14 @@ import { isTauriRuntime, toggleTauriMiniMode } from './lib/tauriBridge';
 import { CelestialBackdrop } from './components/CelestialBackdrop';
 import { CelestialStaircaseView } from './components/CelestialStaircaseView';
 import { DanmakuWall } from './components/DanmakuWall';
-import type { ForumAttachmentCard, IncenseTierId, Shrine, TempleStats } from './types';
+import type {
+  ForumAttachmentCard,
+  ForumAuthStatus,
+  IncenseTierId,
+  Shrine,
+  TempleStats,
+  UserProfile,
+} from './types';
 
 // Route-level async code splitting: keeps Three.js & secondary halls out of the initial courtyard bundle!
 const LazyShrineHall = lazy(() =>
@@ -51,6 +61,9 @@ const LazyVowBoard = lazy(() =>
   import('./components/VowBoard').then((m) => ({ default: m.VowBoard })),
 );
 const LazyForumHall = lazy(() => import('./components/ForumHall'));
+const LazyProfileModal = lazy(() =>
+  import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal })),
+);
 
 type TabId = 'courtyard' | 'shrine' | 'fortune' | 'fish' | 'vow' | 'forum';
 
@@ -129,6 +142,13 @@ export default function App() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [sessionMerit, setSessionMerit] = useState(0);
   const [miniMode, setMiniMode] = useState(false);
+  const [authStatus, setAuthStatus] = useState<ForumAuthStatus>({
+    mode: 'static',
+    githubConfigured: false,
+    devLoginEnabled: true,
+    user: null,
+  });
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const inTauri = isTauriRuntime();
 
   // Sync browser Back/Forward hash navigation
@@ -155,6 +175,11 @@ export default function App() {
     void fetchCcfddlMap().then((map) => {
       if (mounted) setCcfddlMap(map);
     });
+    void getAuthStatus()
+      .then((st) => {
+        if (mounted) setAuthStatus(st);
+      })
+      .catch(() => undefined);
 
     const load = async () => {
       const res = await fetchTempleState();
@@ -467,6 +492,45 @@ export default function App() {
           </div>
 
           <div className="font-venue flex flex-wrap items-center gap-1.5 text-xs sm:gap-2">
+            {/* Prominent Global Top-Bar Scholar Identity & GitHub Account Link Entry */}
+            <button
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold shadow transition cursor-pointer ${
+                authStatus.user
+                  ? 'border-[#ffe899]/65 bg-gradient-to-r from-[#5c2610]/90 to-[#3b1709]/90 text-[#fff6df] hover:brightness-110'
+                  : 'border-[#ffe899] bg-gradient-to-r from-[#c9382e] via-[#a8261d] to-[#871b13] text-[#fff9eb] shadow-[#c9382e]/30 hover:brightness-110'
+              }`}
+              title={
+                isEn
+                  ? 'Customize Scholar Persona & Link GitHub Account'
+                  : '自定义修士道号名片 · 绑定 GitHub 账号'
+              }
+            >
+              {authStatus.user ? (
+                <>
+                  <span>
+                    {AVATAR_PRESETS.find((a) => a.id === authStatus.user?.avatarPreset)?.emoji ??
+                      '🎓'}
+                  </span>
+                  <span className="max-w-[96px] truncate">{authStatus.user.nickname}</span>
+                  <span className="font-mono text-[10.5px] text-[#ffe294]">
+                    #{authStatus.user.shortCode}
+                  </span>
+                  {authStatus.user.githubLogin ? (
+                    <Github className="h-3.5 w-3.5 text-emerald-300" />
+                  ) : (
+                    <UserCircle2 className="h-3.5 w-3.5 text-[#ffe8a3]" />
+                  )}
+                </>
+              ) : (
+                <>
+                  <Github className="h-3.5 w-3.5 text-[#ffe899]" />
+                  <span>{isEn ? 'GitHub / Persona' : '绑定 GitHub · 设道号'}</span>
+                </>
+              )}
+            </button>
+
             <div className="rounded-xl border border-[#ffe28a]/28 bg-black/30 px-2.5 py-1.5 backdrop-blur-md">
               <span className="text-[#dfc59a]">{isEn ? 'Incense ' : '香火 '}</span>
               <strong className="font-bold text-[#ffe8a3]">
@@ -651,6 +715,9 @@ export default function App() {
             {activeTab === 'forum' && (
               <LazyForumHall
                 selectedShrine={selectedShrine}
+                authStatus={authStatus}
+                onOpenProfileModal={() => setProfileModalOpen(true)}
+                onAuthStatusUpdate={setAuthStatus}
                 initialFilterShrineId={forumFilterShrineId}
                 draftAttachment={draftAttachment}
                 onClearDraftAttachment={() => setDraftAttachment(null)}
@@ -659,6 +726,19 @@ export default function App() {
             )}
           </Suspense>
         </main>
+      )}
+
+      {profileModalOpen && (
+        <Suspense fallback={null}>
+          <LazyProfileModal
+            open={profileModalOpen}
+            authStatus={authStatus}
+            onClose={() => setProfileModalOpen(false)}
+            onAuthChanged={(nextUser: UserProfile | null) =>
+              setAuthStatus((prev) => ({ ...prev, user: nextUser }))
+            }
+          />
+        </Suspense>
       )}
 
       {/* Sleek Floating Bottom Navigation Dock */}
