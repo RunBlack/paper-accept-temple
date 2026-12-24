@@ -6,13 +6,60 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const OUT_FILE = path.join(__dirname, '..', 'public', 'ccfddl-snapshot.json');
 
-/** Convert ccfddl timezone strings ('AoE', 'UTC-12', 'UTC+8', 'UTC', etc.) + 'YYYY-MM-DD HH:mm:ss' to ISO UTC */
+/** Matched conference shortNames used by Accept 寺 shrines (keeps snapshot compact!) */
+const MATCHED_SHORT_NAMES = new Set(
+  [
+    'ICME',
+    'ICDM',
+    'SDM',
+    'ECML-PKDD',
+    'ICASSP',
+    'COLING',
+    'CIKM',
+    'WSDM',
+    'MICCAI',
+    'ICRA',
+    'EMNLP',
+    'ECCV',
+    'ACM MM',
+    'IJCAI',
+    'AAAI',
+    'SIGIR',
+    'WWW',
+    'SIGKDD',
+    'SIGMOD',
+    'VLDB',
+    'SIGCOMM',
+    'NSDI',
+    'MobiCom',
+    'INFOCOM',
+    'USENIX Security',
+    'NDSS',
+    'S&P',
+    'CCS',
+    'OSDI',
+    'SOSP',
+    'ACM SIGGRAPH',
+    'ACM SIGGRAPH ASIA',
+    'ICCV',
+    'ACL',
+    'ICLR',
+    'ICML',
+    'NeurIPS',
+    'CVPR',
+    'ICIP',
+    'BMVC',
+    'ACCV',
+    'ICPR',
+  ].map((n) => n.toUpperCase()),
+);
+
+/** Convert ccfddl timezone strings ('AoE' = UTC-12, 'UTC±X', etc.) + 'YYYY-MM-DD HH:mm:ss' to ISO UTC */
 export function parseCcfddlDeadlineToIso(deadlineStr, tzStr) {
   if (!deadlineStr || deadlineStr === 'TBD') return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/.exec(deadlineStr.trim());
   if (!m) return null;
 
-  let offsetHours = -12; // default AoE
   const tz = (tzStr || 'AoE').trim().toUpperCase();
   const NAMED_TZ = {
     AOE: -12,
@@ -30,9 +77,9 @@ export function parseCcfddlDeadlineToIso(deadlineStr, tzStr) {
     CEST: 2,
     JST: 9,
   };
-  if (tz in NAMED_TZ) {
-    offsetHours = NAMED_TZ[tz];
-  } else {
+
+  let offsetHours = tz in NAMED_TZ ? NAMED_TZ[tz] : null;
+  if (offsetHours === null) {
     const tzm = /^UTC([+-]\d{1,2})(?::?(\d{2}))?$/.exec(tz);
     if (tzm) {
       const sign = tzm[1].startsWith('-') ? -1 : 1;
@@ -41,6 +88,7 @@ export function parseCcfddlDeadlineToIso(deadlineStr, tzStr) {
       offsetHours = sign * (hrs + mins);
     }
   }
+  if (offsetHours === null) return null;
 
   const utcMs =
     Date.UTC(
@@ -56,7 +104,18 @@ export function parseCcfddlDeadlineToIso(deadlineStr, tzStr) {
   return new Date(utcMs).toISOString();
 }
 
-/** Extract all `rows.push({...})` conference records from https://ccfddl.top/ HTML */
+export function filterRelevantConferences(conferences) {
+  return conferences.filter((c) => {
+    const key = String(c.shortName || '').trim().toUpperCase();
+    if (MATCHED_SHORT_NAMES.has(key)) return true;
+    if (c.ccfRank === 'C' && ['AI', 'CG', 'DB', 'NW'].includes(c.type) && c.deadlineIso) {
+      return true;
+    }
+    return false;
+  });
+}
+
+/** Extract relevant `rows.push({...})` conference records from https://ccfddl.top/ HTML */
 export function parseCcfddlHtml(html) {
   const records = [];
   const pushRegex = /rows\.push\(\{([\s\S]*?)\}\)/g;
@@ -92,10 +151,28 @@ export function parseCcfddlHtml(html) {
     });
   }
 
-  return records;
+  return filterRelevantConferences(records);
 }
 
 async function main() {
+  if (process.argv.includes('--trim-existing') && fs.existsSync(OUT_FILE)) {
+    const raw = JSON.parse(fs.readFileSync(OUT_FILE, 'utf8'));
+    const trimmed = filterRelevantConferences(raw.conferences || []).map((c) => ({
+      ...c,
+      deadlineIso: parseCcfddlDeadlineToIso(c.deadline, c.timezone) ?? c.deadlineIso,
+    }));
+    const out = {
+      source: raw.source || 'https://ccfddl.top/',
+      upstreamRepo: raw.upstreamRepo || 'https://github.com/ccfddl/ccf-deadlines',
+      syncedAt: raw.syncedAt || new Date().toISOString(),
+      count: trimmed.length,
+      conferences: trimmed,
+    };
+    fs.writeFileSync(OUT_FILE, JSON.stringify(out), 'utf8');
+    console.log(`Trimmed snapshot to ${trimmed.length} relevant conferences (${fs.statSync(OUT_FILE).size} bytes)`);
+    return;
+  }
+
   console.log('Fetching live CCF conference deadlines from https://ccfddl.top/ ...');
   const res = await fetch('https://ccfddl.top/', {
     headers: { 'User-Agent': 'Accept-Temple-CCFDDL-Sync/1.0 (+https://ccfddl.top/)' },
@@ -118,15 +195,8 @@ async function main() {
   };
 
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-  fs.writeFileSync(OUT_FILE, JSON.stringify(payload, null, 2), 'utf8');
+  fs.writeFileSync(OUT_FILE, JSON.stringify(payload), 'utf8');
   console.log(`Synced ${conferences.length} conferences to ${OUT_FILE}`);
-  console.log(
-    'Sample shortNames:',
-    conferences
-      .slice(0, 35)
-      .map((c) => c.shortName)
-      .join(', '),
-  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {

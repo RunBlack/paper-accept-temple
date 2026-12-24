@@ -698,9 +698,20 @@ export function DynamicPilgrimCrowd({
 
     let animId = 0;
     let tick = 0;
+    let lastTime = performance.now();
+    const onVisibility = () => {
+      lastTime = performance.now();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
-    const render = () => {
-      tick += 1;
+    const render = (now: number) => {
+      const dt60 = Math.min(2.5, Math.max(0.2, (now - lastTime) / (1000 / 60)));
+      lastTime = now;
+      const reduced =
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      const stepScale = reduced ? 0 : dt60;
+
+      tick += stepScale;
       ctx.clearRect(0, 0, W, H);
 
       // 1. Draw the embroidered crimson prayer cushions first
@@ -708,14 +719,14 @@ export function DynamicPilgrimCrowd({
         drawPrayerCushion(slot.targetX, slot.y + 1, slot.scale);
       }
 
-      // 2. Update each visiting pilgrim's lifecycle
+      // 2. Update each visiting pilgrim's lifecycle (dt-decoupled for 120Hz/144Hz/240Hz displays!)
       for (let i = 0; i < agentsRef.current.length; i++) {
         const agent = agentsRef.current[i];
         const slot = slotConfigs[i];
 
         if (agent.state === 'walking-in') {
-          agent.walkPhase += 0.17 * agent.speed;
-          const step = (agent.side === 'left' ? 1 : -1) * agent.speed;
+          agent.walkPhase += 0.17 * agent.speed * stepScale;
+          const step = (agent.side === 'left' ? 1 : -1) * agent.speed * stepScale;
           agent.x += step;
           const reached =
             agent.side === 'left' ? agent.x >= agent.targetX : agent.x <= agent.targetX;
@@ -725,7 +736,7 @@ export function DynamicPilgrimCrowd({
             agent.timer = 0;
           }
         } else if (agent.state === 'bowing') {
-          agent.timer += 1;
+          agent.timer += stepScale;
 
           // Surface this pilgrim's live prayer bubble periodically!
           if (bubbleCooldown <= 0 && agent.timer > 18 && agent.timer < agent.bowDuration - 30) {
@@ -741,7 +752,6 @@ export function DynamicPilgrimCrowd({
           }
 
           if (agent.timer >= agent.bowDuration) {
-            // Release 3 golden incense sparks arcing into the central bronze censer!
             for (let k = 0; k < 3; k++) {
               sparks.push({
                 x0: agent.x + (agent.side === 'left' ? 14 : -14),
@@ -758,26 +768,25 @@ export function DynamicPilgrimCrowd({
             agent.timer = 0;
           }
         } else if (agent.state === 'blessed') {
-          agent.timer += 1;
+          agent.timer += stepScale;
           if (agent.timer >= 46) {
             agent.state = 'walking-out';
             agent.timer = 0;
           }
         } else if (agent.state === 'walking-out') {
-          agent.timer += 1;
-          agent.walkPhase += 0.16 * agent.speed;
-          const step = (agent.side === 'left' ? -1 : 1) * agent.speed * 1.08;
+          agent.timer += stepScale;
+          agent.walkPhase += 0.16 * agent.speed * stepScale;
+          const step = (agent.side === 'left' ? -1 : 1) * agent.speed * 1.08 * stepScale;
           agent.x += step;
           const exited =
             agent.side === 'left' ? agent.x < agent.spawnX : agent.x > agent.spawnX;
           if (exited) {
-            // Spawn a brand-new researcher persona to walk into the courtyard!
             agentsRef.current[i] = createAgentForSlot(slot, false);
           }
         }
       }
 
-      if (bubbleCooldown > 0) bubbleCooldown -= 1;
+      if (bubbleCooldown > 0) bubbleCooldown = Math.max(0, bubbleCooldown - stepScale);
 
       // Sort by Y so foreground pilgrims naturally occlude background lanes
       const drawOrder = [...agentsRef.current].sort((a, b) => a.y - b.y);
@@ -788,7 +797,7 @@ export function DynamicPilgrimCrowd({
       // 3. Render Golden Prayer Sparks arcing from bowing pilgrims into the central Censer!
       for (let s = sparks.length - 1; s >= 0; s--) {
         const sp = sparks[s];
-        sp.t += sp.speed;
+        sp.t += sp.speed * (stepScale || 0.5);
         if (sp.t >= 1) {
           sparks.splice(s, 1);
           continue;
@@ -813,19 +822,36 @@ export function DynamicPilgrimCrowd({
     };
 
     animId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animId);
+    return () => {
+      cancelAnimationFrame(animId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [compact]);
+
+  const popTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+    };
+  }, []);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
     const W = compact ? 420 : 1080;
-    const scaleRatio = W / rect.width;
-    const logicalX = clickX * scaleRatio;
+    const H = compact ? 96 : 112;
+    const logicalX = clickX * (W / rect.width);
+    const logicalY = clickY * (H / rect.height);
 
-    // Check if user clicked near any visiting pilgrim (avoid stealing clicks in the central censer gap!)
-    const nearest = agentsRef.current.find((a) => Math.abs(a.x - logicalX) < 52);
+    // Check BOTH X and Y bounding box so clicking empty plaza ground does not award merit!
+    const nearest = agentsRef.current.find(
+      (a) =>
+        Math.abs(a.x - logicalX) < 34 &&
+        logicalY >= a.y - 54 * a.scale &&
+        logicalY <= a.y + 10,
+    );
     if (!nearest) return;
 
     soundEngine.playWoodenFish();
@@ -846,7 +872,8 @@ export function DynamicPilgrimCrowd({
       y: Math.max(16, clickY - 26),
       text: isEn ? 'Co-Prayed +1 Merit!' : '同拜共祈 · 功德 +1',
     });
-    window.setTimeout(() => {
+    if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+    popTimerRef.current = window.setTimeout(() => {
       setClickPop((curr) => (curr?.key === key ? null : curr));
     }, 1150);
   };

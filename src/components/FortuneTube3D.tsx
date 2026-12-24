@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { createGlowSpriteTexture, createWoodTexture } from '../lib/textures3d';
 
@@ -172,6 +172,7 @@ export function FortuneTube3D({
   onClickTube,
 }: FortuneTube3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const phaseRef = useRef<DivinationPhase>(phase);
   const prevPhaseRef = useRef<DivinationPhase>(phase);
   phaseRef.current = phase;
@@ -207,7 +208,13 @@ export function FortuneTube3D({
     camera.position.set(0, 2.15, 6.35);
     camera.lookAt(0, 0.42, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
     renderer.setClearColor(0x000000, 0);
     renderer.domElement.style.background = 'transparent';
     renderer.setSize(w, h);
@@ -802,13 +809,48 @@ export function FortuneTube3D({
 
     animId = requestAnimationFrame(animate);
 
+    const onContextLost = (ev: Event) => {
+      ev.preventDefault();
+      cancelAnimationFrame(animId);
+      setWebglUnavailable(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+
     return () => {
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      renderer.forceContextLoss();
+
+      // Properly release all owned Three.js geometries, materials & textures
+      const disposedGeos = new Set<THREE.BufferGeometry>();
+      const disposedMats = new Set<THREE.Material>();
+      const disposedTexs = new Set<THREE.Texture>();
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+          disposedGeos.add(mesh.geometry);
+          mesh.geometry.dispose();
+        }
+        const mats = Array.isArray(mesh.material)
+          ? mesh.material
+          : mesh.material
+            ? [mesh.material]
+            : [];
+        for (const mat of mats) {
+          if (disposedMats.has(mat)) continue;
+          disposedMats.add(mat);
+          const std = mat as THREE.MeshStandardMaterial;
+          if (std.map && !disposedTexs.has(std.map)) {
+            disposedTexs.add(std.map);
+            std.map.dispose();
+          }
+          mat.dispose();
+        }
+      });
+
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
@@ -816,11 +858,41 @@ export function FortuneTube3D({
     };
   }, [onClickTube]);
 
+  if (webglUnavailable) {
+    return (
+      <div className="flex h-[265px] w-full flex-col items-center justify-center sm:h-[295px]">
+        <button
+          type="button"
+          onClick={onClickTube}
+          className="group flex flex-col items-center justify-center rounded-3xl border-2 border-[#ffe28a]/65 bg-gradient-to-b from-[#6e1c13] via-[#4a120b] to-[#2e0b06] px-8 py-6 text-center shadow-[0_14px_32px_rgba(0,0,0,0.55)] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-[#ffe899] cursor-pointer"
+        >
+          <span className="font-calligraphy text-3xl text-[#ffe89e]">敕令 · 灵签筒</span>
+          <span className="mt-2 rounded-full border border-[#ffe899]/55 bg-[#9e2318] px-3.5 py-1 text-xs font-bold text-[#fff8e8]">
+            {phase === 'shaking' || phase === 'dropping'
+              ? '诚心摇签感应中...'
+              : `${stickCodeLabel} · ${stickGradeLabel}（点击求签）`}
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={mountRef}
-      className="h-[265px] w-full sm:h-[295px]"
+      role="button"
+      tabIndex={0}
+      aria-label="紫檀鎏金 3D 签筒，点击或按回车键摇签问卜"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClickTube?.();
+        }
+      }}
+      className="h-[265px] w-full focus-visible:rounded-2xl focus-visible:outline-2 focus-visible:outline-[#ffe899] sm:h-[295px]"
       title="拖拽可 360° 赏玩紫檀鎏金签筒，点击立即摇签问卜"
     />
   );
 }
+
+export default FortuneTube3D;

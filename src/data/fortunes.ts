@@ -1,19 +1,73 @@
-import type { Fortune, Shrine } from '../types';
+import type { Fortune, OracleIntentId, Shrine } from '../types';
 
-/** Draw a fortune deeply tailored to the currently visited Shrine (Conference vs Journal vs Graduation vs NSFC) */
-export function drawShrineFortune(shrine: Shrine): Fortune {
+/** Preferred slip IDs aligned to each of the 4 Oracle Intentions */
+const INTENT_PREFERRED_IDS: Record<OracleIntentId, number[]> = {
+  accept: [1, 2, 3, 7, 10, 13, 17],
+  rebuttal: [5, 6, 9, 11, 15, 17],
+  exp: [4, 10, 11, 14, 16],
+  reviewer: [6, 8, 12, 15, 3, 7],
+};
+
+const INTENT_NOTE_ZH: Record<
+  OracleIntentId,
+  { paper: string; grad: string; nsfc: string }
+> = {
+  accept: {
+    paper: '所问【一投录用】：主干逻辑与呈现完成度是首轮直录关键，临门校验细节必有厚报。',
+    grad: '所问【查重盲审一次过】：论文框架扎实，核清目录图表与引用规范即可稳拿全优。',
+    nsfc: '所问【首报直中立项】：科学假说鲜明，立项依据与前期成果呼应紧密，命中气运颇旺。',
+  },
+  rebuttal: {
+    paper: '所问【返修翻盘】：聚焦最核心的定量补表与礼貌条理回复，极易促成审稿人回心提分。',
+    grad: '所问【外审修改稳过】：逐条对照专家修改建议标明页码，答辩委员会定会全票认可。',
+    nsfc: '所问【打磨重报必中】：吸收上轮函评意见精准补齐短板，今年会评翻盘立项势头正盛。',
+  },
+  exp: {
+    paper: '所问【实验收敛】：算力与随机种子气场相合，精简冗余超参即可一炉炼出关键提升。',
+    grad: '所问【毕设实验收官】：核心章节数据已趋完备，固定实验配置整理成表即可安心落笔。',
+    nsfc: '所问【预实验出彩】：关键可行性预实验曲线漂亮，放进研究基础能大幅增强函评说服力。',
+  },
+  reviewer: {
+    paper: '所问【审稿贵人】：有明眼 AC / 编辑与建设性审稿人相助之象，把核心贡献写在前面最易获力挺。',
+    grad: '所问【盲审答辩遇伯乐】：外审专家与答辩主席皆属宽厚识才之人，自信陈述创新点必获好评。',
+    nsfc: '所问【函评会评逢知音】：主审专家深谙本领域痛点，清晰直观的技术路线图最能赢得 A 档强推。',
+  },
+};
+
+/**
+ * Draw a fortune tailored to both the visited Shrine AND the user's selected Oracle Intention.
+ * Note: Uses weighted intention matching (70% intention-aligned slips, 30% full shrine pool)
+ * and avoids immediately repeating `excludeId` on consecutive re-draws.
+ */
+export function drawShrineFortune(
+  shrine: Shrine,
+  intent: OracleIntentId = 'accept',
+  excludeId?: number,
+): Fortune {
   const isGrad = shrine.id === 'special-grad';
   const isNsfc = shrine.id === 'special-nsfc';
   const isJournal = shrine.ladder === 'journal';
-  const pool = FORTUNES.filter((f) => {
+
+  const fullPool = FORTUNES.filter((f) => {
     if ((isGrad || isNsfc) && (f.id === 1 || f.id === 3 || f.id === 16)) return false;
-    // Keep journal-specific slips for journals and conference-specific slips for conferences
     if (isJournal && f.id === 1) return false; // Oral slip -> conference
     if (!isJournal && !isGrad && !isNsfc && f.id === 3) return false; // 小修直录 -> journal
     return true;
   });
-  const base = pool[Math.floor(Math.random() * pool.length)] ?? FORTUNES[0];
+
+  const nonRepeatPool =
+    excludeId !== undefined && fullPool.length > 1
+      ? fullPool.filter((f) => f.id !== excludeId)
+      : fullPool;
+
+  const preferredSet = new Set(INTENT_PREFERRED_IDS[intent] ?? INTENT_PREFERRED_IDS.accept);
+  const intentPool = nonRepeatPool.filter((f) => preferredSet.has(f.id));
+  const candidatePool =
+    intentPool.length > 0 && Math.random() < 0.72 ? intentPool : nonRepeatPool;
+
+  const base = candidatePool[Math.floor(Math.random() * candidatePool.length)] ?? FORTUNES[0];
   const n = shrine.name;
+  const intentHint = INTENT_NOTE_ZH[intent] ?? INTENT_NOTE_ZH.accept;
 
   if (isGrad) {
     const gradTitle = `${n} · ${base.title
@@ -25,7 +79,7 @@ export function drawShrineFortune(shrine: Shrine): Fortune {
       ...base,
       code: `${n} · ${base.code}`,
       title: gradTitle,
-      interpretation: `【毕业神殿专属签意】${base.interpretation} 此签应验于「毕业神殿」（查重 · 双盲外审 · 学位答辩），双盲外审专家与答辩委员会对你的学位论文整体框架颇为认可，稳步打磨章节逻辑与答辩 PPT 即可顺顺利利拿双证毕业！`,
+      interpretation: `【毕业神殿专属签意】${base.interpretation} ${intentHint.grad}`,
       yi: '核对大论文目录页码与图表编号、精炼答辩 PPT 核心创新点、提前演练 15 分钟陈述',
       ji: '送审前夜通宵大幅改动章节结构导致编号错乱',
       sealText: base.needsCleansing ? base.sealText : '顺利毕业',
@@ -45,7 +99,7 @@ export function drawShrineFortune(shrine: Shrine): Fortune {
       ...base,
       code: `${n} · ${base.code}`,
       title: nsfcTitle,
-      interpretation: `【国自然神殿专属签意】${base.interpretation} 此签应验于「国自然神殿」（青基 / 面上 / 优青 / 杰青 / 博后基金），函评通讯专家与学部会评专家组对本子的科学问题与研究基础颇具共鸣，八月放榜有望喜提立项资助！`,
+      interpretation: `【国自然神殿专属签意】${base.interpretation} ${intentHint.nsfc}`,
       yi: '凝练关键科学问题、打磨立项依据与技术路线图、严查预算表与代表作格式',
       ji: '研究内容铺得过散缺乏聚焦、临交本子前仓促更换核心科学假说',
       sealText: base.needsCleansing ? base.sealText : '基金高中',
@@ -59,13 +113,11 @@ export function drawShrineFortune(shrine: Shrine): Fortune {
   const stage = isJournal ? '审稿与返修' : '初审与 Rebuttal';
 
   const tailoredTitle = base.title.includes(n) ? base.title : `${n} · ${base.title}`;
-  const tailoredInterp = `【${shrine.title}专属签意】${base.interpretation} 此签应验于「${n}」（${shrine.badge}），${role}对你的工作颇具缘分，${stage}阶段稳步推进即可迎来佳音。`;
+  const tailoredInterp = `【${shrine.title}专属签意】${base.interpretation} ${intentHint.paper}（应验于「${n}」，${role}在${stage}阶段与你颇具缘分。）`;
   const tailoredYi = isJournal
     ? `${base.yi}；针对 ${n} 细查参考文献格式与 Response Letter 条理性`
     : `${base.yi}；针对 ${n} 严守双盲匿名与截稿前校验 PDF`;
-  const tailoredCleansed = base.cleansedHint
-    ? `【${n}化煞圆满】${base.cleansedHint}`
-    : undefined;
+  const tailoredCleansed = base.cleansedHint ? `【${n}化煞圆满】${base.cleansedHint}` : undefined;
 
   return {
     ...base,

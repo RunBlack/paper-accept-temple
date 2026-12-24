@@ -36,6 +36,7 @@ interface ShrineHallProps {
     wish: string;
     authorTag: string;
   }) => Promise<void>;
+  onOpenForumForShrine?: (shrine: Shrine) => void;
 }
 
 const CONFERENCE_VERTICAL_COUPLETS = [
@@ -121,6 +122,7 @@ export function ShrineHall({
   wishes,
   ccfddlMap = {},
   onOfferIncense,
+  onOpenForumForShrine,
 }: ShrineHallProps) {
   const { lang } = useLang();
   const isEn = lang === 'en';
@@ -135,9 +137,11 @@ export function ShrineHall({
     ? getEnglishShrineWishes(selectedShrine)
     : getShrineWishes(selectedShrine);
   const [wishIdx, setWishIdx] = useState(0);
+  const [wishDirty, setWishDirty] = useState(false);
   const [wish, setWish] = useState(() =>
     (isEn ? getEnglishShrineWishes(selectedShrine) : getShrineWishes(selectedShrine))[0],
   );
+  const prevShrineIdRef = useRef(selectedShrine.id);
   const [burningSec, setBurningSec] = useState(0);
   const [maxBurnSec, setMaxBurnSec] = useState(35);
   const [submitting, setSubmitting] = useState(false);
@@ -149,13 +153,20 @@ export function ShrineHall({
     ribbonRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
   };
 
-  // Sync prayer text automatically when switching shrines or language!
+  // Sync preset prayer text when switching shrines; on language switch, preserve user's unsaved custom draft!
   useEffect(() => {
     const pool = isEn ? getEnglishShrineWishes(selectedShrine) : getShrineWishes(selectedShrine);
-    setWishIdx(0);
-    setWish(pool[0]);
-    setBannerTick(0);
-  }, [selectedShrine, isEn]);
+    const shrineChanged = prevShrineIdRef.current !== selectedShrine.id;
+    prevShrineIdRef.current = selectedShrine.id;
+    if (shrineChanged) {
+      setWishIdx(0);
+      setWishDirty(false);
+      setWish(pool[0]);
+      setBannerTick(0);
+    } else if (!wishDirty) {
+      setWish(pool[wishIdx % pool.length] ?? pool[0]);
+    }
+  }, [selectedShrine, isEn, wishDirty, wishIdx]);
 
   // Rotate left & right vertical prayer scrolls every 4.5 seconds
   useEffect(() => {
@@ -737,6 +748,7 @@ export function ShrineHall({
                   onClick={() => {
                     const nextIdx = (wishIdx + 1) % shrineWishesPool.length;
                     setWishIdx(nextIdx);
+                    setWishDirty(false);
                     setWish(shrineWishesPool[nextIdx]);
                   }}
                   className="text-xs text-[#f5d77f] hover:underline cursor-pointer"
@@ -749,7 +761,10 @@ export function ShrineHall({
               <textarea
                 rows={2}
                 value={wish}
-                onChange={(e) => setWish(e.target.value)}
+                onChange={(e) => {
+                  setWish(e.target.value);
+                  setWishDirty(true);
+                }}
                 maxLength={160}
                 className="w-full resize-none rounded-xl border border-[#d4af37]/25 bg-black/40 px-3.5 py-2 text-sm text-[#f6e8cc] placeholder-[#756754] focus:border-[#f5d77f] focus:outline-none"
               />
@@ -781,12 +796,22 @@ export function ShrineHall({
           </div>
 
           <div className="mt-5 border-t border-[#d4af37]/15 pt-3.5">
-            <div className="mb-2 flex items-center justify-between text-xs text-[#b5a489]">
+            <div className="mb-2 flex items-center justify-between gap-2 text-xs text-[#b5a489]">
               <span className="flex items-center gap-1.5">
                 <Send className="h-3.5 w-3.5 text-[#d4af37]" />
                 {isEn ? 'Recent Shrine Prayers' : '本殿最新香火疏文'}
               </span>
-              <span>{isEn ? 'Live Sync' : '实时同步'}</span>
+              {onOpenForumForShrine ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenForumForShrine(selectedShrine)}
+                  className="rounded-lg border border-[#ffe28a]/35 bg-[#ffe28a]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#ffea9e] transition hover:bg-[#ffe28a]/22 cursor-pointer"
+                >
+                  {isEn ? `Open ${shrineShortName} Forum →` : `进入${shrineShortName}论道区 →`}
+                </button>
+              ) : (
+                <span>{isEn ? 'Live Sync' : '实时同步'}</span>
+              )}
             </div>
             <div className="max-h-36 space-y-2 overflow-y-auto pr-1">
               {displayWishes.map((w) => (

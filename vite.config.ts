@@ -26,16 +26,21 @@ export default defineConfig({
       },
     },
     watch: {
-      ignored: ['**/temple-state.json', '**/server/**', '**/src-tauri/**', '**/*.tsbuildinfo'],
+      ignored: [
+        '**/temple-state.json',
+        '**/*.sqlite*',
+        '**/data/**',
+        '**/server/**',
+        '**/workers-api/**',
+        '**/src-tauri/**',
+        '**/*.tsbuildinfo',
+      ],
     },
   },
   build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          three: ['three'],
-        },
-      },
+    modulePreload: {
+      // Prevent Vite from injecting `<link rel="modulepreload">` for lazy Three.js chunks into index.html!
+      resolveDependencies: (_filename, deps) => deps.filter((dep) => !dep.includes('three')),
     },
   },
 });

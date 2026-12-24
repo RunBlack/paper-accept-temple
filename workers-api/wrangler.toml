@@ -1,0 +1,19 @@
+name = "accept-temple-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Bind your Cloudflare D1 database (`npx wrangler d1 create accept-temple-db`)
+[[d1_databases]]
+binding = "DB"
+database_name = "accept-temple-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+PUBLIC_WEB_ORIGIN = "https://www.example.com"
+CORS_ORIGINS = "https://www.example.com,http://localhost:1420"
+ALLOW_DEV_LOGIN = "false"
+
+# Set secrets via CLI (NEVER commit real secrets):
+# npx wrangler secret put GITHUB_CLIENT_ID
+# npx wrangler secret put GITHUB_CLIENT_SECRET
+# npx wrangler secret put ADMIN_GITHUB_IDS

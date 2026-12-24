@@ -2,12 +2,18 @@ import { useEffect, useRef } from 'react';
 
 interface CelestialBackdropProps {
   dimmed?: boolean;
+  lowPower?: boolean;
 }
 
-export function CelestialBackdrop({ dimmed = false }: CelestialBackdropProps) {
+export function CelestialBackdrop({ dimmed = false, lowPower = false }: CelestialBackdropProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    if (lowPower) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -21,23 +27,31 @@ export function CelestialBackdrop({ dimmed = false }: CelestialBackdropProps) {
     resize();
     window.addEventListener('resize', resize);
 
-    const motes = Array.from({ length: 76 }, () => ({
+    const motes = Array.from({ length: 64 }, () => ({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
-      r: 1.0 + Math.random() * 2.4,
-      vy: 0.25 + Math.random() * 0.48,
+      r: 1.0 + Math.random() * 2.3,
+      vy: 0.25 + Math.random() * 0.46,
       phase: Math.random() * Math.PI * 2,
-      alpha: 0.3 + Math.random() * 0.6,
+      alpha: 0.3 + Math.random() * 0.58,
     }));
 
     let tick = 0;
-    const render = () => {
-      tick += 0.02;
+    let lastTime = performance.now();
+    const onVisibility = () => {
+      lastTime = performance.now();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const render = (now: number) => {
+      const dt60 = Math.min(2.5, Math.max(0.2, (now - lastTime) / (1000 / 60)));
+      lastTime = now;
+      tick += 0.02 * dt60;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       for (const m of motes) {
-        m.y -= m.vy;
-        m.x += Math.sin(tick + m.phase) * 0.28;
+        m.y -= m.vy * dt60;
+        m.x += Math.sin(tick + m.phase) * 0.28 * dt60;
         if (m.y < -12) {
           m.y = canvas.height + 12;
           m.x = Math.random() * canvas.width;
@@ -60,12 +74,12 @@ export function CelestialBackdrop({ dimmed = false }: CelestialBackdropProps) {
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [lowPower]);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#3b210c]">
-      {/* AI Xianxia Short-Drama Twin 3D White-Jade & Molten-Gold Heaven Staircase Panorama */}
       <div
         className={`absolute inset-0 bg-cover bg-center bg-no-repeat transition-all duration-700 ${
           dimmed ? 'scale-105 opacity-42 blur-[2px]' : 'scale-100 opacity-100'
@@ -73,7 +87,6 @@ export function CelestialBackdrop({ dimmed = false }: CelestialBackdropProps) {
         style={{ backgroundImage: `url("${import.meta.env.BASE_URL}heaven-staircase-bg.jpg")` }}
       />
 
-      {/* Pure Radiant Golden Buddha-Light Bloom (NO muddy dark vignette on courtyard!) */}
       {dimmed ? (
         <div
           className="absolute inset-0"
@@ -92,8 +105,7 @@ export function CelestialBackdrop({ dimmed = false }: CelestialBackdropProps) {
         />
       )}
 
-      {/* Rising Golden Ascension Light Particles */}
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+      {!lowPower && <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />}
     </div>
   );
 }
