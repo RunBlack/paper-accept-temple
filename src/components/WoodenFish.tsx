@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Minimize2, Maximize2, Pin, Play, Square, Sparkles, PartyPopper, RotateCcw } from 'lucide-react';
 import { getShrineKnockTexts } from '../data/shrines';
+import {
+  getEnglishShrineKnockTexts,
+  localizeShrineMeta,
+  localizeVenueName,
+  useLang,
+  type Lang,
+} from '../lib/i18n';
 import { soundEngine } from '../lib/sound';
 import { isTauriRuntime, setTauriAlwaysOnTop } from '../lib/tauriBridge';
 import { WoodenFish3D } from './WoodenFish3D';
@@ -11,17 +18,24 @@ const DAILY_STORAGE_KEY = 'accept_temple_muyu_daily_knocks_v1';
 const TARGET_KNOCKS = 108;
 
 const AUTO_SPEEDS = [
-  { label: '舒缓', ms: 1200 },
-  { label: '常速', ms: 700 },
-  { label: '极速', ms: 350 },
+  { labelZh: '舒缓', labelEn: 'Calm', ms: 1200 },
+  { labelZh: '常速', labelEn: 'Normal', ms: 700 },
+  { labelZh: '极速', labelEn: 'Turbo', ms: 350 },
 ] as const;
 
 const ZEN_COUPLETS: [string, string][] = [
   ['心静自然出佳作', '木鱼声里化烦恼'],
   ['一敲消融皆全绿', '再敲二审尽回心'],
   ['深夜炼丹莫焦躁', '功德圆满自然成'],
-  ['佛光普照三十三', '金榜题名在今朝'],
+  ['佛光普照三十三', '顶会接收在今朝'],
   ['三审温和频赞叹', '一纸录用报佳音'],
+];
+
+const ZEN_COUPLETS_EN: [string, string][] = [
+  ['Calm Mind Crafts Great Papers', 'Every Knock Dissolves Anxiety'],
+  ['First Knock Turns Ablations Green', 'Next Knock Wins Reviewer #2 Over'],
+  ['Steady Runs Through Midnight Hours', 'SOTA Converges at Dawn'],
+  ['Golden Light Over 33 Heavens', 'Paper Acceptance Arrives Today'],
 ];
 
 interface FloatingPop {
@@ -70,7 +84,14 @@ function loadTodayKnocks(): number {
   }
 }
 
-function getCultivationRank(knocks: number): string {
+function getCultivationRank(knocks: number, lang: Lang): string {
+  if (lang === 'en') {
+    if (knocks >= 500) return '33rd-Heaven Grandmaster';
+    if (knocks >= 200) return 'Top-Venue Patron Saint';
+    if (knocks >= 100) return 'Enlightened Fellow';
+    if (knocks >= 30) return 'GPU Alchemist';
+    return 'Novice Scholar';
+  }
   if (knocks >= 500) return '凌霄飞升大圆满';
   if (knocks >= 200) return '顶会护法金身';
   if (knocks >= 100) return '功德圆满修士';
@@ -85,6 +106,10 @@ export function WoodenFish({
   miniMode,
   onToggleMiniMode,
 }: WoodenFishProps) {
+  const { lang } = useLang();
+  const isEn = lang === 'en';
+  const shrineMeta = localizeShrineMeta(selectedShrine, lang);
+  const shrineDisplayName = localizeVenueName(selectedShrine.name, lang);
   const [strikeTrigger, setStrikeTrigger] = useState(0);
   const [pops, setPops] = useState<FloatingPop[]>([]);
   const [recentLog, setRecentLog] = useState<string[]>([]);
@@ -99,7 +124,10 @@ export function WoodenFish({
   const [mantraIdx, setMantraIdx] = useState(0);
   const inTauri = isTauriRuntime();
 
-  const shrineTexts = useMemo(() => getShrineKnockTexts(selectedShrine), [selectedShrine]);
+  const shrineTexts = useMemo(
+    () => (isEn ? getEnglishShrineKnockTexts(selectedShrine) : getShrineKnockTexts(selectedShrine)),
+    [selectedShrine, isEn],
+  );
 
   // Rotate zen couplet on right flanking panel every 5s
   useEffect(() => {
@@ -206,49 +234,51 @@ export function WoodenFish({
     await setTauriAlwaysOnTop(next);
   };
 
-  const [upperLine, lowerLine] = ZEN_COUPLETS[mantraIdx];
+  const [upperLine, lowerLine] = ZEN_COUPLETS[mantraIdx % ZEN_COUPLETS.length];
+  const [enLine1, enLine2] = ZEN_COUPLETS_EN[mantraIdx % ZEN_COUPLETS_EN.length];
 
   return (
     <div className="relative mx-auto max-w-6xl">
-      {/* LEFT FLANKING ZEN SANCTUARY PANEL: Wider, Grander Daily + Cumulative Merit Record */}
+      {/* LEFT FLANKING ZEN SANCTUARY PANEL */}
       {!miniMode && (
-        <aside className="fixed left-4 top-[164px] z-20 hidden w-60 flex-col justify-between rounded-3xl border border-[#ffe28a]/40 bg-gradient-to-b from-[#4f260e]/82 via-[#331808]/88 to-[#4f260e]/82 p-5 shadow-[0_22px_55px_rgba(0,0,0,0.6)] backdrop-blur-xl xl:flex 2xl:left-8 2xl:w-76 h-[min(560px,calc(100vh-250px))]">
+        <aside className="fixed left-4 top-[172px] z-20 hidden w-56 flex-col justify-between rounded-3xl border border-[#ffe28a]/40 bg-gradient-to-b from-[#4f260e]/82 via-[#331808]/88 to-[#4f260e]/82 p-4 shadow-[0_22px_55px_rgba(0,0,0,0.6)] backdrop-blur-xl 2xl:left-7 2xl:flex 2xl:w-72 h-[min(550px,calc(100vh-255px))]">
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="border-b border-[#ffe28a]/30 pb-3 text-center">
-              <span className="font-calligraphy text-3xl tracking-[0.22em] text-[#ffea9e] drop-shadow-[0_2px_8px_rgba(255,215,95,0.4)]">
-                功德修行碑
+              <span className={isEn ? 'font-venue-display text-2xl font-extrabold tracking-wider text-[#ffea9e]' : 'font-calligraphy text-3xl tracking-[0.22em] text-[#ffea9e] drop-shadow-[0_2px_8px_rgba(255,215,95,0.4)]'}>
+                {isEn ? 'Merit Tablet' : '功德修行碑'}
               </span>
               <p className="mt-1 text-xs font-medium text-[#f0d6a8]">
-                境界：<span className="text-[#ffe699]">{getCultivationRank(totalKnocks)}</span>
+                {isEn ? 'Realm: ' : '境界：'}
+                <span className="text-[#ffe699]">{getCultivationRank(totalKnocks, lang)}</span>
               </p>
             </div>
 
-            {/* Today (daily reset) + All-time Cumulative */}
             <div className="mt-4 grid grid-cols-2 gap-2.5 text-center">
               <div className="rounded-2xl border border-[#ffe28a]/35 bg-[#ffe28a]/10 p-3">
-                <p className="text-[11px] font-medium text-[#f5dfb8]">今日敲击</p>
+                <p className="text-[11px] font-medium text-[#f5dfb8]">{isEn ? 'Today' : '今日敲击'}</p>
                 <p className="font-venue mt-1 text-2xl font-extrabold text-[#ffec9e]">{todayKnocks}</p>
-                <p className="mt-0.5 text-[10px] text-[#d9be8f]">每日零点重置</p>
+                <p className="mt-0.5 text-[10px] text-[#d9be8f]">{isEn ? 'Resets 00:00' : '每日零点重置'}</p>
               </div>
               <div className="rounded-2xl border border-[#ffe28a]/22 bg-black/30 p-3">
-                <p className="text-[11px] font-medium text-[#d8be92]">历史累计</p>
+                <p className="text-[11px] font-medium text-[#d8be92]">{isEn ? 'All-Time' : '历史累计'}</p>
                 <p className="font-venue mt-1 text-2xl font-extrabold text-[#fff4d6]">{totalKnocks}</p>
                 <p className="mt-0.5 text-[10px] text-[#bfa57a]">
-                  {autoKnock ? '自动修行中' : '静心手敲'}
+                  {autoKnock ? (isEn ? 'Auto-Zen' : '自动修行中') : isEn ? 'Manual' : '静心手敲'}
                 </p>
               </div>
             </div>
 
-            {/* Live Knock Echoes */}
             <div className="mt-4 flex min-h-0 flex-1 flex-col">
               <div className="mb-2 flex items-center justify-between text-xs text-[#f0d8ae]">
-                <span className="font-semibold">近期功德回响</span>
+                <span className="font-semibold">{isEn ? 'Recent Echoes' : '近期功德回响'}</span>
                 <span className="text-[10px] text-[#cbb286]">{trackedDate}</span>
               </div>
               <div className="flex-1 space-y-2 overflow-y-auto pr-1">
                 {recentLog.length === 0 ? (
                   <p className="rounded-xl border border-white/10 bg-black/25 px-3 py-3 text-xs leading-relaxed text-[#cbb286]">
-                    轻叩赛博木鱼，记录今日每一声科研功德回响...
+                    {isEn
+                      ? 'Knock the Cyber Muyu to accumulate good karma for your submissions...'
+                      : '轻叩赛博木鱼，记录今日每一声科研功德回响...'}
                   </p>
                 ) : (
                   recentLog.map((item, idx) => (
@@ -266,41 +296,57 @@ export function WoodenFish({
           </div>
 
           <p className="mt-3 border-t border-[#ffe28a]/25 pt-2.5 text-center text-[11px] text-[#e6cfa3]">
-            日积月累 · 功德常存
+            {isEn ? 'Steady Effort · Good Karma Endures' : '日积月累 · 功德常存'}
           </p>
         </aside>
       )}
 
-      {/* RIGHT FLANKING ZEN SANCTUARY PANEL: Wider, Grand 2-Column Vertical Couplet (上联+下联绝不折行) */}
+      {/* RIGHT FLANKING ZEN SANCTUARY PANEL */}
       {!miniMode && (
-        <aside className="fixed right-4 top-[164px] z-20 hidden w-60 flex-col items-center justify-between rounded-3xl border border-[#ffe28a]/40 bg-gradient-to-b from-[#691912]/84 via-[#47110c]/88 to-[#691912]/84 p-5 shadow-[0_22px_55px_rgba(0,0,0,0.6)] backdrop-blur-xl xl:flex 2xl:right-8 2xl:w-76 h-[min(560px,calc(100vh-250px))]">
+        <aside className="fixed right-4 top-[172px] z-20 hidden w-56 flex-col items-center justify-between rounded-3xl border border-[#ffe28a]/40 bg-gradient-to-b from-[#691912]/84 via-[#47110c]/88 to-[#691912]/84 p-4 shadow-[0_22px_55px_rgba(0,0,0,0.6)] backdrop-blur-xl 2xl:right-7 2xl:flex 2xl:w-72 h-[min(550px,calc(100vh-255px))]">
           <div className="w-full border-b border-[#ffe28a]/30 pb-3 text-center">
-            <span className="font-calligraphy text-3xl tracking-[0.22em] text-[#ffea9e] drop-shadow-[0_2px_8px_rgba(255,215,95,0.4)]">
-              禅音护法殿
+            <span className={isEn ? 'font-venue-display text-2xl font-extrabold tracking-wider text-[#ffea9e]' : 'font-calligraphy text-3xl tracking-[0.22em] text-[#ffea9e] drop-shadow-[0_2px_8px_rgba(255,215,95,0.4)]'}>
+              {isEn ? 'Zen Guardian' : '禅音护法殿'}
             </span>
             <p className="font-venue mt-1 truncate text-xs font-semibold text-[#ffe28a]">
-              {selectedShrine.name} · 第{selectedShrine.tier}重天
+              {shrineDisplayName} · {isEn ? `Tier ${selectedShrine.tier}` : `第${selectedShrine.tier}重天`}
             </p>
           </div>
 
-          {/* Clean Symmetrical 2-Column 7-Character Couplet (右列上联 + 左列下联) */}
-          <div
-            key={mantraIdx}
-            className="animate-scroll-fade my-3 flex flex-1 items-center justify-center gap-7 rounded-2xl border border-[#ffe28a]/20 bg-black/20 px-6 py-4 w-full"
-          >
-            <p className="writing-vertical-rl font-calligraphy text-2xl leading-none tracking-[0.26em] text-[#fff6dc] drop-shadow-[0_2px_10px_rgba(255,210,85,0.55)] 2xl:text-[26px]">
-              {lowerLine}
-            </p>
-            <div className="h-44 w-px bg-gradient-to-b from-transparent via-[#ffe28a]/40 to-transparent" />
-            <p className="writing-vertical-rl font-calligraphy text-2xl leading-none tracking-[0.26em] text-[#ffea9e] drop-shadow-[0_2px_10px_rgba(255,210,85,0.55)] 2xl:text-[26px]">
-              {upperLine}
-            </p>
-          </div>
+          {isEn ? (
+            <div
+              key={mantraIdx}
+              className="animate-scroll-fade my-3 flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border border-[#ffe28a]/20 bg-black/20 px-4 py-5 text-center w-full"
+            >
+              <p className="font-venue-display text-lg font-bold leading-relaxed text-[#ffea9e]">
+                “{enLine1}”
+              </p>
+              <div className="h-px w-24 bg-[#ffe28a]/35" />
+              <p className="font-venue text-sm font-semibold leading-relaxed text-[#fff6dc]">
+                “{enLine2}”
+              </p>
+            </div>
+          ) : (
+            <div
+              key={mantraIdx}
+              className="animate-scroll-fade my-3 flex flex-1 items-center justify-center gap-7 rounded-2xl border border-[#ffe28a]/20 bg-black/20 px-6 py-4 w-full"
+            >
+              <p className="writing-vertical-rl font-calligraphy text-2xl leading-none tracking-[0.26em] text-[#fff6dc] drop-shadow-[0_2px_10px_rgba(255,210,85,0.55)] 2xl:text-[26px]">
+                {lowerLine}
+              </p>
+              <div className="h-44 w-px bg-gradient-to-b from-transparent via-[#ffe28a]/40 to-transparent" />
+              <p className="writing-vertical-rl font-calligraphy text-2xl leading-none tracking-[0.26em] text-[#ffea9e] drop-shadow-[0_2px_10px_rgba(255,210,85,0.55)] 2xl:text-[26px]">
+                {upperLine}
+              </p>
+            </div>
+          )}
 
           <div className="w-full space-y-2 border-t border-[#ffe28a]/25 pt-3 text-center">
-            <p className="text-xs font-semibold text-[#ffea9e]">护法：{selectedShrine.deity}</p>
+            <p className="text-xs font-semibold text-[#ffea9e]">
+              {isEn ? `Guardian: ${shrineMeta.deity}` : `护法：${selectedShrine.deity}`}
+            </p>
             <p className="line-clamp-2 text-[11px] leading-relaxed text-[#f0d8ae]">
-              {selectedShrine.blessing}
+              {shrineMeta.blessing}
             </p>
           </div>
         </aside>
@@ -329,16 +375,16 @@ export function WoodenFish({
         <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full border border-[#ffe28a]/40 bg-[#ffe28a]/15 px-3 py-1 text-xs font-bold text-[#ffea9e]">
-              今日：{todayKnocks} 下
+              {isEn ? `Today: ${todayKnocks}` : `今日：${todayKnocks} 下`}
             </span>
             <span className="rounded-full border border-white/15 bg-black/30 px-3 py-1 text-xs text-[#f0d8ae]">
-              累计：{totalKnocks} 下
+              {isEn ? `Total: ${totalKnocks}` : `累计：${totalKnocks} 下`}
             </span>
             <span className="font-venue hidden rounded-full border border-[#ffe28a]/25 bg-black/30 px-3 py-1 text-xs text-[#f2d8aa] sm:inline-block">
-              修行殿：{selectedShrine.name}
+              {isEn ? `Hall: ${shrineDisplayName}` : `修行殿：${selectedShrine.name}`}
             </span>
             <span className="hidden rounded-full border border-white/15 bg-black/25 px-2.5 py-1 text-xs text-[#e6cfa3] md:inline-block">
-              本次功德：{sessionMerit}
+              {isEn ? `Session Merit: ${sessionMerit}` : `本次功德：${sessionMerit}`}
             </span>
           </div>
 
@@ -352,7 +398,7 @@ export function WoodenFish({
                     ? 'border-[#ffe699] bg-[#ffe28a]/25 text-[#ffea9e]'
                     : 'border-[#ffe28a]/25 text-[#d4bc94] hover:border-[#ffe28a]/50'
                 }`}
-                title="桌面置顶"
+                title={isEn ? 'Always on Top' : '桌面置顶'}
               >
                 <Pin className="h-3.5 w-3.5" />
               </button>
@@ -363,22 +409,34 @@ export function WoodenFish({
               className="inline-flex items-center gap-1 rounded-xl border border-[#ffe28a]/30 px-2.5 py-1 text-xs text-[#ffea9e] hover:bg-[#ffe28a]/15 cursor-pointer"
             >
               {miniMode ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
-              {miniMode ? '展开' : '专注'}
+              {miniMode ? (isEn ? 'Expand' : '展开') : isEn ? 'Focus' : '专注'}
             </button>
           </div>
         </div>
 
         {!miniMode && (
           <div className="relative z-10 mt-3 w-full">
-            <h2 className="font-calligraphy text-4xl tracking-widest text-[#fff3cf]">
-              赛博木鱼
+            <h2 className={isEn ? 'font-venue-display text-3xl font-extrabold tracking-wider text-[#fff3cf]' : 'font-calligraphy text-4xl tracking-widest text-[#fff3cf]'}>
+              {isEn ? 'CYBER MUYU' : '赛博木鱼'}
             </h2>
             <p className="mt-1 text-xs text-[#e0c79e]">
-              已自动匹配 <strong className="font-venue text-[#ffe699]">{selectedShrine.name}</strong> 专属功德飘字 · 按{' '}
-              <kbd className="rounded border border-[#ffe28a]/35 bg-black/35 px-1.5 py-0.5 text-[#ffea9e]">
-                Space
-              </kbd>{' '}
-              或自动挂机敲击
+              {isEn ? (
+                <>
+                  Matched <strong className="font-venue text-[#ffe699]">{shrineDisplayName}</strong> buffs · Press{' '}
+                  <kbd className="rounded border border-[#ffe28a]/35 bg-black/35 px-1.5 py-0.5 text-[#ffea9e]">
+                    Space
+                  </kbd>{' '}
+                  or enable Auto-Knock
+                </>
+              ) : (
+                <>
+                  已自动匹配 <strong className="font-venue text-[#ffe699]">{selectedShrine.name}</strong> 专属功德飘字 · 按{' '}
+                  <kbd className="rounded border border-[#ffe28a]/35 bg-black/35 px-1.5 py-0.5 text-[#ffea9e]">
+                    Space
+                  </kbd>{' '}
+                  或自动挂机敲击
+                </>
+              )}
             </p>
           </div>
         )}
@@ -412,7 +470,7 @@ export function WoodenFish({
             }}
             className="rounded-2xl border border-[#ffe28a]/50 bg-gradient-to-r from-[#a62922] via-[#cc3d34] to-[#a62922] px-6 py-2.5 text-sm font-bold tracking-widest text-[#fff8e8] shadow-lg transition hover:brightness-110 active:scale-95 cursor-pointer"
           >
-            手动敲击 · 功德 +1
+            {isEn ? 'Knock · Merit +1' : '手动敲击 · 功德 +1'}
           </button>
 
           <button
@@ -428,7 +486,13 @@ export function WoodenFish({
             }`}
           >
             {autoKnock ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-            {autoKnock ? '停止自动敲击' : '自动挂机敲木鱼'}
+            {autoKnock
+              ? isEn
+                ? 'Stop Auto-Knock'
+                : '停止自动敲击'
+              : isEn
+                ? 'Auto-Knock Muyu'
+                : '自动挂机敲木鱼'}
           </button>
 
           {autoKnock && (
@@ -444,7 +508,7 @@ export function WoodenFish({
                       : 'text-[#e6cfa3] hover:text-[#ffea9e]'
                   }`}
                 >
-                  {sp.label}
+                  {isEn ? sp.labelEn : sp.labelZh}
                 </button>
               ))}
             </div>
@@ -457,7 +521,9 @@ export function WoodenFish({
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ffea9e]">
                 <Sparkles className="h-3.5 w-3.5" />
-                定制敲击飘字（留空自动轮播 {selectedShrine.name} 专属词）
+                {isEn
+                  ? `Custom Floating Buffs (Leave blank for ${shrineDisplayName} presets)`
+                  : `定制敲击飘字（留空自动轮播 ${selectedShrine.name} 专属词）`}
               </span>
               {customText && (
                 <button
@@ -465,7 +531,7 @@ export function WoodenFish({
                   onClick={() => setCustomText('')}
                   className="text-[11px] text-[#e6cfa3] hover:text-[#ffea9e] hover:underline cursor-pointer"
                 >
-                  恢复殿堂专属词
+                  {isEn ? 'Reset to Venue Presets' : '恢复殿堂专属词'}
                 </button>
               )}
             </div>
@@ -474,7 +540,11 @@ export function WoodenFish({
               type="text"
               value={customText}
               onChange={(e) => setCustomText(e.target.value)}
-              placeholder={`例如：${shrineTexts.presets.slice(0, 2).join(', ')}`}
+              placeholder={
+                isEn
+                  ? `e.g. ${shrineTexts.presets.slice(0, 2).join(', ')}`
+                  : `例如：${shrineTexts.presets.slice(0, 2).join(', ')}`
+              }
               maxLength={80}
               className="font-venue w-full rounded-xl border border-[#ffe28a]/25 bg-black/35 px-3 py-2 text-xs text-[#fff6e3] placeholder-[#a8906b] focus:border-[#ffe699] focus:outline-none"
             />
@@ -507,39 +577,61 @@ export function WoodenFish({
               </div>
 
               <span className="font-venue inline-block rounded-full bg-emerald-700/15 px-3 py-1 text-xs font-bold tracking-widest text-emerald-800">
-                {selectedShrine.name} · OFFICIAL DECISION
+                {shrineDisplayName} · OFFICIAL DECISION
               </span>
 
               <h3 className="font-venue mt-3 text-3xl font-black tracking-wide text-[#1a5e3a]">
-                🎉 PAPER ACCEPTED!
+                {selectedShrine.id === 'special-grad'
+                  ? '🎓 THESIS PASSED!'
+                  : selectedShrine.id === 'special-nsfc'
+                    ? '🏛️ GRANT APPROVED!'
+                    : '🎉 PAPER ACCEPTED!'}
               </h3>
 
               <p className="font-calligraphy mt-1 text-2xl text-[#9c241d]">
-                今日功德圆满 · 敕令录用（今日 {todayKnocks} 下）
+                {isEn
+                  ? `108 Daily Knocks Complete! (${todayKnocks} Today)`
+                  : `今日功德圆满 · 敕令赐福（今日 ${todayKnocks} 下）`}
               </p>
 
               <div className="mt-4 rounded-2xl border border-[#b79452]/40 bg-[#efe3c8]/80 p-4 text-left text-xs leading-relaxed text-[#332418]">
                 <p className="font-venue font-bold text-[#1f1610]">
                   Decision:{' '}
                   <span className="text-emerald-700">
-                    {selectedShrine.ladder === 'journal'
-                      ? 'Accept without Revision'
-                      : 'Strong Accept (Oral / Spotlight)'}
+                    {selectedShrine.id === 'special-grad'
+                      ? 'Blind Review AAA · Unanimous Defense Pass'
+                      : selectedShrine.id === 'special-nsfc'
+                        ? 'All-A Mail Reviews · NSFC Grant Funded'
+                        : selectedShrine.ladder === 'journal'
+                          ? 'Accept without Revision'
+                          : 'Strong Accept (Oral / Spotlight)'}
                   </span>
                 </p>
                 <p className="font-venue mt-1 text-[#5a4326]">
-                  Reviewer #1: 8 · Reviewer #2: 8 (已被 108 下功德感化) · Reviewer #3: 8
+                  {isEn
+                    ? 'Reviewer #1: 8 · Reviewer #2: 8 (Converted by 108 Knocks!) · Reviewer #3: 8'
+                    : 'Reviewer #1: 8 · Reviewer #2: 8 (已被 108 下功德感化) · Reviewer #3: 8'}
                 </p>
                 <p className="mt-2">
-                  恭喜施主今日虔诚敲满 <strong>108 下</strong>！百八烦恼尽消，愿你的下一篇{' '}
-                  <strong>{selectedShrine.name}</strong> 论文真正收到这封激动人心的{' '}
-                  <strong>Accept</strong> 录用通知！
+                  {isEn ? (
+                    <>
+                      Congratulations on completing <strong>108 mindful knocks</strong> today! May your next{' '}
+                      <strong>{shrineDisplayName}</strong> submission receive this exact{' '}
+                      <strong>ACCEPT</strong> notification!
+                    </>
+                  ) : (
+                    <>
+                      恭喜施主今日虔诚敲满 <strong>108 下</strong>！百八烦恼尽消，愿你的下一篇{' '}
+                      <strong>{selectedShrine.name}</strong> 论文真正收到这封激动人心的{' '}
+                      <strong>Accept</strong> 录用通知！
+                    </>
+                  )}
                 </p>
               </div>
 
               <div className="mt-5 flex items-center justify-center gap-3">
                 <div className="cinnabar-seal -rotate-6 px-3 py-1 font-calligraphy text-xl">
-                  准予录用
+                  {isEn ? 'ACCEPTED' : '准予录用'}
                 </div>
                 <button
                   type="button"
@@ -547,7 +639,7 @@ export function WoodenFish({
                   className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#b52f28] to-[#8f1f19] px-5 py-2.5 text-sm font-bold text-[#fff8e8] shadow-lg hover:brightness-110 cursor-pointer"
                 >
                   <RotateCcw className="h-4 w-4" />
-                  接住好运 · 继续修行
+                  {isEn ? 'Claim Good Karma · Continue' : '接住好运 · 继续修行'}
                 </button>
               </div>
             </div>

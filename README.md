@@ -1,19 +1,19 @@
 <div align="center">
 
-# 🏯 ACCEPT 寺
+# 🏯 ACCEPT 寺 · ACCEPT TEMPLE
 
-### 三十三重天 · 顶会顶刊祈福圣地
+### 三十三重天 · 顶会顶刊祈福圣地 | 33 Heavens · Sanctuary for Top Conference & Journal Submissions
 
-**全球科研投稿人的 3D 飞升上香、天命灵签与赛博木鱼修行圣殿**  
-*一套同源代码，同时驱动 **Web 公开祈福网站（支持 GitHub Pages 零配置静态托管）** 与 **Tauri v2 原生桌面伴侣挂件***
+**[📖 English](#-accept-temple--english) · [📖 简体中文](#-accept-寺--中文说明)**
 
-🌐 **在线祈福入口（GitHub Pages）**：[https://runblack.github.io/paper-accept-temple/](https://runblack.github.io/paper-accept-temple/)
+🌐 **Live Website / 在线祈福入口**：[https://runblack.github.io/paper-accept-temple/](https://runblack.github.io/paper-accept-temple/)
 
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-WebGL_3D-000000?logo=threedotjs&logoColor=white)
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tauri v2](https://img.shields.io/badge/Tauri-v2_Desktop-24C8DB?logo=tauri&logoColor=black)
+![Bilingual](https://img.shields.io/badge/UI-中文_%7C_English-f5c356)
 ![CCFDDL](https://img.shields.io/badge/CCF_Deadlines-ccfddl.top-c9382e)
 ![Copyright](https://img.shields.io/badge/Copyright-All_Rights_Reserved-8f1c13)
 
@@ -21,61 +21,99 @@
 
 ---
 
-## ✨ 界面预览
+## ✨ Screenshots / 实机预览
 
-### 1. 主殿「三十三重双天梯」（顶会天梯 × 顶刊天梯 · 万丈金阶飞升）
-![三十三重双天梯主界面](./docs/screenshots/celestial-staircase.png)
+### 1. Twin 33-Tier Celestial Stairways / 三十三重双天梯主殿
+![Twin 33-Tier Celestial Stairways](./docs/screenshots/celestial-staircase.png)
 
-### 2. 「3D 灵签」问卜宝殿（紫檀鎏金签筒 · 洒金宣纸立轴展开）
-![3D 灵签问卜宝殿](./docs/screenshots/fortune-hall.png)
-
----
-
-## 🌟 核心殿堂与特色设计
-
-### 🪜 一、三十三重双天梯（共 66 座顶会与顶刊护法专殿）
-- **左翼 · 顶会天梯（33 重登天金阶）**：
-  - **第 1 重**：`CCF-C 综合护法殿`（护佑 ICIP / BMVC / ACCV / ICPR 等初试锋芒稳稳上岸）；
-  - **第 2–12 重**：`ICME`、`ICASSP`、`COLING`、`CIKM`、`MICCAI`、`ICRA`、`EMNLP`、`ECCV` 等 **CCF-B 精锐名会**；
-  - **第 13–32 重**：`AAAI`、`IJCAI`、`ACM MM`、`SIGIR`、`WWW`、`KDD`、`SIGMOD`、`VLDB`、`SIGCOMM / NSDI`、`OSDI / SOSP`、`IEEE S&P / CCS`、`USENIX Security / NDSS`、`SIGGRAPH`、`ICCV`、`ACL`、`ICLR`、`ICML`、`NeurIPS`、`CVPR` 等 **CCF-A 旗舰顶会**；
-  - **第 33 重极境**：**`凌霄金榜 · Best Paper 殿`**。
-- **右翼 · 顶刊天梯（33 重登天金阶）**：
-  - **第 1 重**：`长明催审专殿`（专治 `With Editor` / `Under Review` 数月不动）；
-  - **第 2–17 重**：`Pattern Recognition`、`Neural Networks`、`ESWA`、`KBS`、`IEEE TCSVT`、`IEEE TMM`、`IEEE TMI`、`MedIA`、`IEEE TNNLS` 等 **高口碑 SCI / 中科院一区 Top 期刊**；
-  - **第 18–32 重**：`IEEE TIFS`、`IEEE TKDE`、`ACM TOSEM / IEEE TSE`、`IEEE TVCG`、`ACM TOG`、`IEEE T-RO`、`ACM CSUR`、`JMLR`、`IEEE TIP`、`IJCV`、`IEEE TPAMI`、`Nature / Science 顶级子刊`；
-  - **第 33 重极境**：**`太清珠峰 · Nature · Science · Cell 正刊殿`**。
-- **60fps 仙侠飞升通天金光引擎**：中央 **万卷论文大香炉** 实时盘旋升起三重 3D 纵深流光金焰螺旋绸带、透视飞升金光法环、八芒星辉爆闪与无边框朱红描金真言浮字，悬停任意阶梯自动点亮从第 1 重至目标重天的登顶金阶。
-- **实时接入 [ccfddl.top](https://ccfddl.top/) 顶会截稿倒计时 + CCF-A/B 急投置顶排序**：顶会天梯默认按 **CCF-A 旗舰区** 与 **CCF-B 精锐区** 分级，并在各区内按 `ccfddl.top` 实时距截稿天数**由急到缓自上而下自动排列**（30 天内截稿亮朱红急报标，已截稿标 `审`），同时支持一键切换「经典重天」模式。
-
-### 🔥 二、入殿上香（诸神护法大殿）
-- **盛唐双龙耳三足青铜宝鼎 + 三炷山字形燃烧金香**：Canvas 实时物理绘制“中间高、两边低”三炷立香，具备炭火呼吸明暗、香灰随燃程自然生长与灰屑微粒剥落，以及 54 缕丝滑 S 型袅袅青烟。
-- **66 殿专属祈福疏文 & 双侧竖排轮播楹联屏风**：针对不同会议/期刊定制专属护法神祇与祈祷词库（如 CVPR 求定性碾压直通 Oral、ICLR 求 OpenReview 提分、TPAMI 求速审小修），点击两侧楹联即可一键采纳祈语并同步登上全寺双行慢速功德飘屏。
-
-### 📜 三、3D 灵签问卜大殿（真实物理摇签动作 & 44.1kHz 竹签声学合成）
-- **四大所求之事择定**：支持选择 `问一投录用`、`问返修翻盘`、`问实验收敛`、`问审稿贵人`。
-- **真实寺庙 38° 稳倾顺轴端抖动画**：Three.js 渲染立于三维太极八卦发光阵盘上的紫檀鎏金铺首签筒（内含 42 支成束细长扁竹签）；摇签时平稳倾斜约 38° 顺筒身轴向做 5 次手腕端抖，整束竹签随惯性沿下壁上蹿回落，**唯一一支天命竹签在五次抖腕中肉眼可见逐级耸出，越过筒口重心后顺势滑落香案弹跳两下**，再立起显出镌刻签号。
-- **44.1kHz 采样级成束竹签物理音效（零外部音频依赖）**：Web Audio API 实时生成竹纤维成束滑动摩擦声（“唰—沙沙”）、Euler–Bernoulli 扁竹梁多模态密集碰撞与木筒空腔共鸣（“哗啦—哗啦”），以及单签脱筒平落木案的三连弹跳声（“嚓—啪·嗒·嗒”）。
-- **洒金宣纸锦轴徐徐展开 & 方正朱印盖落**：紫檀嵌白玉立轴自上而下物理展开，四句毛笔签诗逐行浮现，方正 `2×2` 朱砂大印带震波轰然落纸；遇化煞签支持 **九转金莲连敲 9 下木鱼当场逆转签运**，并可一键导出 `760×1080` 高清洒金宣纸海报 PNG。
-
-### 🐟 四、赛博木鱼修行殿
-- **青花流金赛博灵鲸木鱼 + 中心物理槌击回弹**：支持 `Space` 空格键手敲与 **舒缓 / 常速 / 极速** 三档自动挂机敲击。
-- **殿堂专属定制功德飘字 & 每日零点刷新修行碑**：可根据当前朝拜的会议/期刊自动匹配飘字或自由输入心愿词；左侧修行碑分别记录 **今日修行敲击（每日零点自动刷新）** 与 **历史累计总功德**（内藏神秘虔诚彩蛋）。
-- **Tauri 桌面置顶迷你挂件模式**：在 Tauri 桌面端可一键收缩为 `380×440` 桌面常驻置顶电子木鱼挂件，写论文/跑实验时随时敲击静心。
-
-### 🏆 五、中稿还愿金榜
-- 上岸学者可立匾还愿，记录命中顶会/顶刊、审稿分数逆袭轨迹（如 `5/6/6 → Rebuttal 后 7/8/6 Oral`）与经验寄语；后来者可点击 **【沾喜气】** 共沐好运。
+### 2. 3D Fortune Cylinder & Unrolling Xuan-Paper Scroll / 3D 灵签问卜宝殿
+![3D Fortune Hall](./docs/screenshots/fortune-hall.png)
 
 ---
 
-## 🏗️ 系统架构（一套代码 · Web 与 Tauri 双端同源）
+# 🌍 ACCEPT TEMPLE — English
+
+**ACCEPT TEMPLE** is an interactive 3D cyber-temple and academic blessing sanctuary crafted for researchers submitting to top computer science conferences (`CVPR`, `NeurIPS`, `ICML`, `ICLR`, `ACL`, `SIGGRAPH`, `OSDI/SOSP`, etc.) and flagship journals (`Nature`, `Science`, `Cell`, `IEEE TPAMI`, `IJCV`, `IEEE TIP`, `JMLR`, etc.).
+
+Built on a **100% shared React 19 + Three.js + TypeScript codebase**, it runs seamlessly both as a **bilingual (`中文 / EN`) public web application** (zero-config GitHub Pages static deployment) and as a **Tauri v2 native desktop companion** with an always-on-top mini wooden-fish widget.
+
+### 🌟 Key Sanctuaries & Features
+
+1. **Twin 33-Tier Celestial Stairways + Supreme Milestone Sanctuaries (68 Sanctuaries Total)**
+   - **Supreme Twin Milestone Sanctuaries (Flanking the Acceptance Deity)**:
+     - **🎓 Graduation & Defense Sanctuary (`毕业神殿`)**: Dedicated prayers, fortunes, and Muyu buffs for plagiarism checks, All-A blind external thesis reviews (`AAA`), unanimous oral defense approval, and on-time graduation.
+     - **🏛️ NSFC & Research Grant Sanctuary (`国自然神殿`)**: Dedicated blessings for National Natural Science Foundation (`NSFC` Youth, General, Excellent/Distinguished Young Scholars & Postdoctoral grants) — All-A mail reviews, panel victory, and full research funding.
+   - **Left Wing — Top Conferences (33 Tiers)**: Ranked into **CCF-A Flagship Zone (20 venues)**, **CCF-B Leading Zone (11 venues)**, **`CCF-C General Sanctuary`**, and **`Best Paper Summit Hall`** at Tier 33.
+   - **Live [ccfddl.top](https://ccfddl.top/) Deadline Sorting**: Within CCF-A and CCF-B zones, conferences are automatically ordered **chronologically with the most urgent upcoming deadlines at the top** (`Red badge ≤ 30 days`, `Rev` = In Review), with a 1-click toggle back to `Classic Tiers`.
+   - **Right Wing — Top Journals (33 Tiers)**: Spanning popular SCI Q2 & CAS Q1 Top journals up to CCF-A flagship journals (`TPAMI`, `IJCV`, `TIP`, `TOG`, `TVCG`), Nature/Science sub-journals, and **`Nature · Science · Cell`** at Tier 33.
+   - **60fps Divine Golden Ascension VFX**: Triple 3D helical golden flame ribbons, foreshortened ascending halo rings, anamorphic starbursts, and borderless cast-gold acceptance mantras (`Strong Accept`, `Direct to Oral`, `Paper Accepted!`) rising from the **Grand Paper Censer**.
+2. **Offer Incense Hall (Venue-Tailored Prayers & Physical Burning Censer)**
+   - Imperial twin-dragon bronze tripod censer with real-time Canvas physics: **3 mountain-shaped burning incense sticks** (center tall, sides lower), glowing embers, growing ash tips, falling ash flakes, and 54 silky S-curve smoke plumes.
+   - Venue-specific submission prayers, live `ccfddl.top` deadline countdown, historical acceptance rates, and double-blind-safe anonymous prayer wall.
+3. **3D Fortune Oracle Hall (Authentic 38° Axial Shake Physics & 44.1kHz Bamboo Acoustics)**
+   - Choose among 4 submission intentions (`First-Try Accept`, `Rebuttal Comeback`, `SOTA Convergence`, `Merciful Reviewers`).
+   - **Authentic Temple Shaking Mechanics**: Three.js rosewood-and-gold cylinder over a rotating Eight-Trigrams (`Bagua`) altar array containing 42 packed bamboo slips; tilts steadily at ~38° with 5 rhythmic axial wrist shakes as **one single bamboo slip ratchets higher and higher before tipping over the rim and bouncing onto the wooden altar**.
+   - **Zero-Asset 44.1kHz Physical Audio Synthesis**: Sample-accurate Web Audio PCM modeling fibrous bamboo-bundle sliding friction, Euler–Bernoulli flat-beam multi-modal clatter, hollow wooden tube resonance, and a triple-bounce stick drop.
+   - **Unrolling Xuan-Paper Hanging Scroll & Poster Export**: Jade-tipped scroll unrolls with 17 bilingual academic fortunes, 9-knock Muyu karma cleansing, slamming 2×2 Cinnabar Seal, and 1-click `760×1080` PNG poster download.
+4. **Cyber Muyu (Mindful Merit Accumulator)**
+   - Porcelain-and-gold Cyber Whale Wooden Fish with center-crown mallet strike physics, `Space` shortcut, 3-speed Auto-Knock (`Calm / Normal / Turbo`), custom floating buffs, midnight-resetting daily knock counter, and a hidden 108-knock `🎉 PAPER ACCEPTED!` Easter egg.
+5. **Hall of Accepted Vows**
+   - Accepted authors engrave golden plaques with their score trajectories (e.g., `5/6/6 → 7/8/6 Oral`) while fellow researchers click **Claim Karma** to share the luck.
+
+### 🚀 Quick Start (English)
+
+```bash
+# Install dependencies
+npm install
+
+# (Optional) Refresh live conference deadlines & acceptance rates from https://ccfddl.top/
+npm run sync:ccfddl
+
+# Option A: Start frontend directly (uses localStorage + bundled ccfddl snapshot)
+npm run dev
+
+# Option B: Start full-stack shared sync server (:8787) + Vite dev server (:1420)
+npm run dev:server
+npm run dev
+```
+
+Visit `http://localhost:1420` and click the **`EN / 中文`** button in the top-right header to switch languages anytime. To build the Tauri v2 desktop app (requires [Rust](https://rustup.rs/)): `npm run tauri build`.
+
+---
+
+# 🏮 ACCEPT 寺 — 中文说明
+
+**ACCEPT 寺（副标题：三十三重天 · 顶会顶刊祈福圣地）** 是专为全球顶会顶刊投稿人打造的 3D 飞升上香、天命灵签与赛博木鱼修行圣殿。项目内置 **中 / 英双语一键切换（`中文 ⇄ EN`）**，采用 **一套同源代码同时驱动 Web 公开网站（支持 GitHub Pages 零配置静态托管）与 Tauri v2 原生桌面伴侣挂件**。
+
+### 🌟 五大核心殿堂与特色
+
+1. **三十三重双天梯 + 镇寺双圣殿（共 68 座学术祈福专殿）**
+   - **镇寺双圣殿（凌霄天尊左右护法主殿）**：
+     - **🎓 毕业神殿**：专司学位大论文查重一次达标、双盲外审全优（`AAA`）、导师爽快签字、答辩委员会全票通过、零延毕顺利拨穗拿双证；
+     - **🏛️ 国自然神殿**：专司国家自然科学基金（青基 C 类 / 面上 / 优青 / 杰青 / 重点 / 博后基金）立项依据神来之笔、五审全 A 强推上会、八月放榜稳稳获批立项！
+   - **左翼 · 顶会天梯（CCF-A / B 分级 + `ccfddl.top` 急投置顶时间序）**：
+     - 顶端第 33 重固定为 **`凌霄金榜 · Best Paper 殿`**，底座锚定 **`CCF-C 综合护法殿`**；
+     - **CCF-A 旗舰区（20 座 A 会）** 与 **CCF-B 精锐区（11 座 B 会）** 外侧配有醒目分级区标，并在各区内按 [ccfddl.top](https://ccfddl.top/) 实时距截稿天数**由近到远自上而下自动排列**（最快截稿的顶会排在最上方，≤30 天亮朱红急报角标，已截稿标 `审`），支持一键切换 `经典重天` 模式。
+   - **右翼 · 顶刊天梯（33 重登天金阶）**：涵盖 `长明催审专殿`、口碑 SCI / 中科院一区 Top 期刊、`IEEE TPAMI` / `IJCV` / `IEEE TIP` / `JMLR` 等 CCF-A 顶刊、`Nature / Science 顶级子刊`，直抵第 33 重 **`太清珠峰 · CNS 正刊殿`**。
+   - **60fps 仙侠飞升通天金光引擎**：中央 **万卷论文大香炉** 实时盘旋升起三重 3D 流光金焰螺旋带、透视飞升金光法环、八芒星辉爆闪，以及专注顶会顶刊录用的无边框朱红描金真言浮字（`CVPR 接收`、`顶会接收`、`Strong Accept`、`直通 Oral`、`一投必中`）。
+2. **入殿上香（诸神护法大殿）**
+   - 盛唐双龙耳青铜宝鼎 + Canvas 物理渲染三炷“中间高、两边低”燃烧山字金香（炭火呼吸、香灰生长剥落、54 缕丝滑 S 型青烟），配实时截稿倒计时、历年录用率及 66 殿专属祈福疏文与双侧轮播楹联屏风。
+3. **3D 灵签问卜大殿（真实 38° 稳倾顺轴抖签物理 & 44.1kHz 成束竹签音效）**
+   - 支持择定四大所求之事（`问一投录用` / `问返修翻盘` / `问实验收敛` / `问审稿贵人`）；
+   - **拟真寺庙摇签动作**：42 支成束细长扁竹签置于三维太极八卦阵盘紫檀鎏金签筒内，平稳倾斜约 38° 顺轴做 5 次手腕端抖，**唯一一支灵签逐次耸出筒口、越过重心自然滑落香案弹跳两下**，再立起显出签文；
+   - **44.1kHz 采样级物理合成音效**：实时生成竹纤维滑动摩擦“唰—沙沙”声、扁竹梁多模态密集碰撞“哗啦”声与单签落案“啪·嗒·嗒”三连弹跳声，配合洒金宣纸立轴展开、九转金莲木鱼化煞、方正 `2×2` 朱砂大印盖章及 `760×1080` 宣纸海报导出。
+4. **赛博木鱼修行殿**：青花流金赛博灵鲸木鱼 + 中心物理槌击回弹与金光震波，支持空格键手敲、三档自动挂机、殿堂专属定制飘字、每日零点重置修行碑及隐藏百八功德彩蛋。
+5. **中稿还愿金榜**：上岸学者立匾记录命中喜报与分数逆袭轨迹，同门一键【沾喜气】共沐好运。
+
+### 🏗️ 系统架构 / Architecture
 
 ```mermaid
 flowchart LR
-  UI["React 19 + TypeScript + Three.js + Tailwind v4<br/>66座殿堂 · 3D签筒 · 60fps金光引擎 · WebAudio物理音效"]
-  CCF["ccfddl.top 实时截稿同步<br/>scripts/sync-ccfddl.mjs & /api/ccfddl"]
-  API["轻量零依赖 Node 同步服务<br/>server/index.mjs (:8787) + localStorage 离线降级"]
-  WEB["Web 公开网站<br/>GitHub Pages / Vercel / 自托管"]
-  TAURI["Tauri v2 原生桌面伴侣<br/>Windows / macOS / Linux 置顶迷你木鱼挂件"]
+  UI["React 19 + TypeScript + Three.js + Tailwind v4<br/>Bilingual UI (中文 / EN) · 68 Shrines · 3D Fortune · WebAudio"]
+  CCF["ccfddl.top Live Sync<br/>scripts/sync-ccfddl.mjs & /api/ccfddl"]
+  API["Zero-Dep Node Sync Server<br/>server/index.mjs (:8787) + localStorage Offline Fallback"]
+  WEB["Public Web App<br/>GitHub Pages / Vercel / Self-Hosted"]
+  TAURI["Tauri v2 Desktop App<br/>Always-on-Top Mini Muyu Widget"]
 
   CCF --> UI
   UI <--> API
@@ -83,109 +121,46 @@ flowchart LR
   UI --> TAURI
 ```
 
----
-
-## 🚀 快速开始
-
-### 环境要求
-- **Node.js** `>= 20`（推荐 `Node 22+`）
-- （可选，仅构建桌面端 `.exe/.dmg` 时需要）**Rust 工具链**（[rustup.rs](https://rustup.rs/)）
-
-### 1. 本地运行（Web 网站模式）
+### 🚀 本地运行与部署（中文）
 
 ```bash
-# 安装依赖
+# 1. 安装依赖
 npm install
 
-# （可选）同步最新 https://ccfddl.top/ 顶会截稿与录用率快照
+# 2. （可选）从 https://ccfddl.top/ 同步最新顶会截稿日期与录用率快照
 npm run sync:ccfddl
 
-# 方式 A：纯前端直接启动（自动使用 localStorage + 内置 ccfddl 快照）
+# 3. 启动前端开发服务器（访问 http://localhost:1420 ，右上角可一键切换 中/EN）
 npm run dev
 
-# 方式 B：全栈共享香火模式（终端 1 启动 8787 共享后端，终端 2 启动 1420 前端）
+# （可选）启动全栈共享香火后端（端口 8787）
 npm run dev:server
-npm run dev
 ```
 
-浏览器打开 `http://localhost:1420` 即可步入三十三重天。
-
-### 2. 部署到 GitHub Pages（已内置自动化工作流）
-
-本仓库已配置好相对路径资源加载（`base: './'`）与 GitHub Actions 自动部署工作流 [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml)：
-
-1. 将代码推送至 GitHub 仓库 `main` 分支；
-2. 进入 GitHub 仓库 **Settings → Pages → Build and deployment**，将 **Source** 设为 **`GitHub Actions`**；
-3. 每次推送代码（以及每周一定时任务）会自动从 `https://ccfddl.top/` 拉取最新会议截稿日期、完成构建并发布到 `https://<你的用户名>.github.io/<仓库名>/`。
-
-### 3. 构建 Tauri v2 原生桌面端
-
-```bash
-# 开发调试桌面窗口
-npm run tauri dev
-
-# 打包发行版安装包
-npm run tauri build
-```
+- **GitHub Pages 自动部署**：仓库已内置 [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml)，在 GitHub 仓库 `Settings → Pages → Source` 选择 **`GitHub Actions`** 后，每次推送与每周一定时任务均会自动同步 `ccfddl.top` 最新截稿期并构建上线。
 
 ---
 
-## 📂 目录结构
+## 🙏 Acknowledgments / 致谢与数据贡献
 
-```text
-├── .github/workflows/
-│   └── deploy-pages.yml          # GitHub Pages 自动构建与每周 ccfddl 同步工作流
-├── docs/screenshots/             # README 实机高清预览图
-├── public/                       # 高清香炉/木鱼透明贴图、天梯背景与 ccfddl-snapshot.json
-├── scripts/
-│   └── sync-ccfddl.mjs           # 从 https://ccfddl.top/ 同步实时会议截稿时间与录用率
-├── server/
-│   └── index.mjs                 # 零依赖 Node HTTP 香火与还愿同步服务 + /api/ccfddl 实时代理
-├── src/
-│   ├── components/
-│   │   ├── CelestialBackdrop.tsx       # 佛光普照云海仙山背景与金砂粒子
-│   │   ├── CelestialStaircaseView.tsx  # 3D 纵深透视三十三重双天梯与前景万卷论文大香炉
-│   │   ├── DivineLightVFX.tsx          # 60fps 三重螺旋金焰、3D 飞升法环与朱红描金真言特效
-│   │   ├── DanmakuWall.tsx             # 双行慢速错位功德祈愿飘屏
-│   │   ├── ShrineHall.tsx              # 入殿上香、实时截稿卡片与双侧竖排楹联屏风
-│   │   ├── IncenseCenser3D.tsx         # 双龙耳青铜鼎与三炷山字香物理燃烧青烟渲染
-│   │   ├── FortuneHall.tsx             # 灵签问卜大殿、乾坤星盘与洒金宣纸立轴展开
-│   │   ├── FortuneTube3D.tsx           # Three.js 八卦阵盘紫檀签筒与 38° 稳倾顺轴抖签出签动画
-│   │   ├── WoodenFish.tsx              # 赛博木鱼修行殿、三档自动挂机与每日修行碑
-│   │   ├── WoodenFish3D.tsx            # 赛博木鱼中心槌击物理回弹与金光震波
-│   │   └── VowBoard.tsx                # 中稿还愿金榜与沾喜气互动
-│   ├── data/
-│   │   ├── shrines.ts                  # 66 座顶会/顶刊殿堂配置、专属疏文与木鱼功德词库
-│   │   └── fortunes.ts                 # 17 支学术灵签诗文与按殿堂动态定制解签引擎
-│   └── lib/
-│       ├── ccfddl.ts                   # ccfddl.top 会议匹配与截稿倒计时格式化
-│       ├── sound.ts                    # Web Audio 物理声学合成（木鱼、铜钟、44.1kHz 成束竹签、盖印）
-│       ├── poster.ts                   # 760×1080 仿古宣纸红印灵签海报 Canvas 生成器
-│       ├── api.ts                      # 云端同步与 localStorage 无缝离线降级客户端
-│       └── tauriBridge.ts              # Tauri v2 原生置顶迷你挂件桥接
-└── src-tauri/                    # Tauri v2 Rust 原生桌面工程配置与窗口控制指令
-```
+- **Conference Deadlines & Acceptance Rates (`ccfddl.top`)**: Live conference submission deadlines, timezones, historical acceptance rates, dates, and venues are powered by **[CCFDDL (`https://ccfddl.top/`)](https://ccfddl.top/)** and the open-source community project **[ccfddl/ccf-deadlines](https://github.com/ccfddl/ccf-deadlines)**. Sincere thanks to the CCFDDL maintainers and contributors!
+- **CCF 会议截稿日期与录用率数据支持**：本项目顶会天梯的实时截稿倒计时、时区、历年录用率与举办地数据接入自 **[CCFDDL (`https://ccfddl.top/`)](https://ccfddl.top/)** 及其开源社区项目 **[ccfddl/ccf-deadlines](https://github.com/ccfddl/ccf-deadlines)**，特此向 CCFDDL 维护团队与全体社区贡献者致以诚挚感谢！
 
 ---
 
-## 🙏 致谢与数据贡献（Acknowledgments）
-
-- **CCF 会议截稿日期与录用率数据支持**：本项目顶会天梯的实时截稿倒计时（Deadline & Timezone）、历年录用率（Acceptance Rate）、举办日期及地点数据接入自 **[CCFDDL (`https://ccfddl.top/`)](https://ccfddl.top/)** 及其开源社区项目 **[ccfddl/ccf-deadlines](https://github.com/ccfddl/ccf-deadlines)**。特此向 **CCFDDL** 维护团队与全体社区贡献者致以诚挚感谢！
-
----
-
-## ©️ 版权声明与使用条款（Copyright & All Rights Reserved）
+## ©️ Copyright & Terms of Use / 版权声明与使用条款
 
 **Copyright © 2026 [RunBlack](https://github.com/RunBlack). All Rights Reserved.**
 
-本项目（**ACCEPT 寺 · 三十三重天**，仓库地址：[https://github.com/RunBlack/paper-accept-temple](https://github.com/RunBlack/paper-accept-temple)）的全部原创源代码、3D 场景与特效算法、视觉美术素材、界面设计、物理音效合成代码及文案内容均受著作权法保护，版权归原作者 **RunBlack** 所有：
+All original source code, 3D scenes & VFX shaders, custom artwork assets, UI layouts, procedural Web Audio acoustic synthesizers, and bilingual copywriting in **ACCEPT 寺 / ACCEPT TEMPLE** ([https://github.com/RunBlack/paper-accept-temple](https://github.com/RunBlack/paper-accept-temple)) are protected by copyright law and owned exclusively by **RunBlack**:
 
-- ✅ **允许**：个人出于学习、研究与学术交流目的在本地克隆运行、阅读参考，以及通过本仓库官方站点在线体验与分享链接。
-- ❌ **严格禁止（未经原作者书面授权）**：
-  1. 将本项目代码、美术资源或界面设计用于任何**商业用途、付费产品、引流变现或广告投放**；
-  2. 直接搬运、套壳、换皮后**公开二次部署**至其他网站、小程序、App 或镜像站点对外提供服务；
-  3. **抹除、隐藏或篡改**项目中的原作者署名、版权声明及原始仓库出处链接。
+- ✅ **Permitted / 允许**：Personal local study, academic research reference, and visiting or sharing the official live site. / 仅限个人出于学习研究目的在本地克隆浏览，或访问与分享官方在线站点链接。
+- ❌ **Strictly Prohibited Without Written Permission / 未经原作者书面授权严禁**：
+  1. Any **commercial use**, paid products, monetization, or ad-supported traffic harvesting / 任何**商业用途、付费产品、引流变现或广告投放**；
+  2. **Copying, re-skinning, repackaging, or publicly re-deploying** to third-party websites, mini-programs, apps, or mirror sites / 直接搬运、套壳、换皮或**公开二次部署**至其他网站、小程序、App 或镜像站点对外提供服务；
+  3. **Removing, obscuring, or altering** author credits, copyright notices, or repository attribution links / **抹除、隐藏或篡改**原作者署名、版权声明及原始仓库出处链接。
 
-如需商业合作、二次部署授权或其他许可，请通过 [GitHub Issues](https://github.com/RunBlack/paper-accept-temple/issues) 联系原作者。完整条款详见 [LICENSE](./LICENSE)。
+For licensing or collaboration inquiries, please open an issue at [GitHub Issues](https://github.com/RunBlack/paper-accept-temple/issues). See [LICENSE](./LICENSE) for full terms.
 
-> 祝每一位来 **ACCEPT 寺** 诚心上香、求签、敲木鱼的科研人：**实验一次收敛，审稿全员慈悲，论文一投必中，早日登顶三十三重天！** 🎉
+> 🎉 *May every researcher who visits ACCEPT TEMPLE enjoy clean convergence, merciful reviewers, and an instant **PAPER ACCEPTED**!*  
+> 🎉 *祝每一位来 ACCEPT 寺祈福的科研人：实验一次收敛，审稿全员慈悲，顶会顶刊一投接收！*

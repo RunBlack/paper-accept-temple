@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { useLang } from '../lib/i18n';
 
 interface DivineLightVFXProps {
   activeVenueName: string;
   activeTier: number;
+  activeShrineId?: string;
 }
 
 interface SparkParticle {
@@ -29,7 +31,12 @@ interface AscensionRing {
  * - Concise, borderless Crimson-Stroked 24K Gold Sacred Mantras foreshortening in 3D perspective
  *   as they ascend cleanly inside the central corridor.
  */
-export function DivineLightVFX({ activeVenueName, activeTier }: DivineLightVFXProps) {
+export function DivineLightVFX({
+  activeVenueName,
+  activeTier,
+  activeShrineId,
+}: DivineLightVFXProps) {
+  const { lang } = useLang();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pulseBoostRef = useRef<number>(1.35);
 
@@ -357,16 +364,57 @@ export function DivineLightVFX({ activeVenueName, activeTier }: DivineLightVFXPr
     return () => cancelAnimationFrame(animId);
   }, []);
 
-  // Concise, punchy 4-char / venue Sacred Golden Mantras that foreshorten cleanly in 3D perspective!
+  // Top-conference / top-journal ACCEPTANCE focused golden mantras (plus Graduation / NSFC when those sanctuaries are active; NO "金榜题名"!)
   const compactVenue =
     activeVenueName.length > 10 ? activeVenueName.slice(0, 9) : activeVenueName;
-  const sacredMantras = [
-    { main: `${compactVenue} 必中`, sway: '8px', delay: '0s' },
-    { main: '金榜题名', sway: '-9px', delay: '-1.8s' },
-    { main: 'Strong Accept', sway: '7px', delay: '-3.6s' },
-    { main: '直通 Oral', sway: '-8px', delay: '-5.4s' },
-    { main: '一投即录', sway: '8px', delay: '-7.2s' },
-  ];
+  const sacredMantras =
+    activeShrineId === 'special-grad'
+      ? lang === 'en'
+        ? [
+            { main: 'Thesis Passed!', sway: '8px', delay: '0s' },
+            { main: 'Blind Review AAA', sway: '-9px', delay: '-1.8s' },
+            { main: 'Smooth Defense!', sway: '7px', delay: '-3.6s' },
+            { main: 'Degree Awarded!', sway: '-8px', delay: '-5.4s' },
+            { main: 'Zero Delay!', sway: '8px', delay: '-7.2s' },
+          ]
+        : [
+            { main: '顺利毕业', sway: '8px', delay: '0s' },
+            { main: '盲审全优 AAA', sway: '-9px', delay: '-1.8s' },
+            { main: '答辩全票通过', sway: '7px', delay: '-3.6s' },
+            { main: '双证到手', sway: '-8px', delay: '-5.4s' },
+            { main: '绝不延毕', sway: '8px', delay: '-7.2s' },
+          ]
+      : activeShrineId === 'special-nsfc'
+        ? lang === 'en'
+          ? [
+              { main: 'NSFC Funded!', sway: '8px', delay: '0s' },
+              { main: 'All-A Reviews!', sway: '-9px', delay: '-1.8s' },
+              { main: 'Grant Approved!', sway: '7px', delay: '-3.6s' },
+              { main: 'Youth Grant Win', sway: '-8px', delay: '-5.4s' },
+              { main: 'Panel Unanimous!', sway: '8px', delay: '-7.2s' },
+            ]
+          : [
+              { main: '国自然高中', sway: '8px', delay: '0s' },
+              { main: '函评全A上会', sway: '-9px', delay: '-1.8s' },
+              { main: '青基一击必中', sway: '7px', delay: '-3.6s' },
+              { main: '面上顺利立项', sway: '-8px', delay: '-5.4s' },
+              { main: '经费落袋', sway: '8px', delay: '-7.2s' },
+            ]
+        : lang === 'en'
+          ? [
+              { main: `${compactVenue} Accept!`, sway: '8px', delay: '0s' },
+              { main: 'Paper Accepted!', sway: '-9px', delay: '-1.8s' },
+              { main: 'Strong Accept', sway: '7px', delay: '-3.6s' },
+              { main: 'Direct to Oral', sway: '-8px', delay: '-5.4s' },
+              { main: 'Spotlight!', sway: '8px', delay: '-7.2s' },
+            ]
+          : [
+              { main: `${compactVenue} 接收`, sway: '8px', delay: '0s' },
+              { main: '顶会接收', sway: '-9px', delay: '-1.8s' },
+              { main: 'Strong Accept', sway: '7px', delay: '-3.6s' },
+              { main: '直通 Oral', sway: '-8px', delay: '-5.4s' },
+              { main: '一投必中', sway: '8px', delay: '-7.2s' },
+            ];
 
   return (
     <div className="pointer-events-none absolute top-0 bottom-[188px] left-1/2 z-10 w-[380px] -translate-x-1/2 select-none overflow-visible">

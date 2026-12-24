@@ -167,7 +167,50 @@ const JOURNAL_RAW: RawVenue[] = [
 
 export const CONFERENCE_SHRINES: Shrine[] = buildLadder('conference', CONFERENCE_RAW);
 export const JOURNAL_SHRINES: Shrine[] = buildLadder('journal', JOURNAL_RAW);
-export const SHRINES: Shrine[] = [...CONFERENCE_SHRINES, ...JOURNAL_SHRINES];
+
+// ============================================================
+// 镇寺双圣殿：毕业神殿 & 国自然神殿（凌驾双天梯之上的科研人生两大终极关口）
+// ============================================================
+export const SPECIAL_SHRINES: Shrine[] = [
+  {
+    id: 'special-grad',
+    ladder: 'special',
+    tier: 33,
+    realm: '镇寺圣殿 · 学位圆满极境',
+    name: '毕业神殿',
+    title: '镇寺圣殿 · 毕业神殿',
+    category: 'special',
+    badge: '镇寺圣殿 · 查重/盲审/答辩全过',
+    deity: '文曲学位护法天尊',
+    blessing:
+      '保佑学位大论文查重一次达标、双盲外审全优（AAA）、答辩委员会全票通过、导师爽快签字，零延毕顺顺利利拿双证！',
+    deadlineLabel: '开题 · 查重 · 双盲外审 · 答辩授位 全程护佑',
+    baseIncense: 38888,
+    accentColor: '#ffe680',
+  },
+  {
+    id: 'special-nsfc',
+    ladder: 'special',
+    tier: 33,
+    realm: '镇寺圣殿 · 国自然金榜极境',
+    name: '国自然神殿',
+    title: '镇寺圣殿 · 国自然神殿',
+    category: 'special',
+    badge: '镇寺圣殿 · 青基/面上/优青/杰青/博后',
+    deity: '紫微立项资助天官',
+    blessing:
+      '保佑国家自然科学基金（青基 C 类 / 面上 / 优青 B 类 / 杰青 A 类 / 重点 / 博后基金）函评全 A 强推上会，会评全票过关，科研经费稳稳落袋！',
+    deadlineLabel: '3月交本子 · 5月函评 · 7月上会 · 8月放榜必中',
+    baseIncense: 39999,
+    accentColor: '#ffd966',
+  },
+];
+
+export const SHRINES: Shrine[] = [
+  ...SPECIAL_SHRINES,
+  ...CONFERENCE_SHRINES,
+  ...JOURNAL_SHRINES,
+];
 
 export const INCENSE_TIERS: IncenseTier[] = [
   {
@@ -202,6 +245,28 @@ export const INCENSE_TIERS: IncenseTier[] = [
 export function getShrineWishes(shrine: Shrine): string[] {
   const n = shrine.name;
   const b = shrine.badge;
+
+  if (shrine.id === 'special-grad') {
+    return [
+      '诚心参拜毕业神殿！求大论文双盲外审遇到神仙专家，全优（AAA）一次过，绝不延毕！',
+      '保佑大论文查重率稳稳低于 3%，格式排版零瑕疵，导师一眼满意直接签字送审！',
+      '求学位答辩当天思路清晰、对答如流，答辩委员会全票通过、一致推荐授予学位！',
+      '愿小论文与大论文双双圆满达标，今年夏天准时拨穗穿学位服，顺利拿齐毕业证学位证！',
+      '求盲审意见温和友善，无大改、无复审，外审分数高高飘红，安心入职心仪岗位！',
+      '保佑实验数据与大论文第五章无缝衔接，致谢写完那一刻所有苦熬都化作坦途！',
+    ];
+  }
+
+  if (shrine.id === 'special-nsfc') {
+    return [
+      '诚心敬奉国自然神殿！求今年基金本子遇到懂行伯乐，五位函评专家全给 A（优先资助）强推上会！',
+      '保佑青年科学基金（C 类）一击必中，立项依据与关键科学问题直击评委心坎，8月放榜稳稳立项！',
+      '求面上项目函评高分上会、会评专家鼎力相助全票过关，未来四年科研经费充沛无忧！',
+      '愿本子的创新点、技术路线图与前期研究基础浑然天成，评审专家越看越欣赏，零负面意见！',
+      '求博后基金 / 优青 / 杰青申报一路绿灯，形式审查零疏漏，金秋八月喜收国家自然科学基金立项通知书！',
+      '保佑团队今年申报的国自然本子全员高中，粮草充足、安心攻关出大成果！',
+    ];
+  }
 
   if (shrine.id === 'jour-urge') {
     return [
@@ -278,6 +343,38 @@ export function getShrineKnockTexts(shrine: Shrine): {
 } {
   const n = shrine.name;
   const b = shrine.badge;
+
+  if (shrine.id === 'special-grad') {
+    return {
+      pool: [
+        '盲审全优 AAA +1',
+        '答辩全票通过',
+        '绝不延毕 +1',
+        '查重一次达标',
+        '导师爽快签字',
+        '双证稳稳到手',
+        '顺利拨穗毕业',
+        '功德 +1',
+      ],
+      presets: ['盲审全优 AAA', '答辩全票通过', '绝不延毕', '双证到手'],
+    };
+  }
+
+  if (shrine.id === 'special-nsfc') {
+    return {
+      pool: [
+        '国自然高中 +1',
+        '函评全 A 上会',
+        '青基一击必中',
+        '面上顺利获批',
+        '会评全票过关',
+        '八月放榜立项',
+        '科研经费落袋',
+        '功德 +1',
+      ],
+      presets: ['国自然必中', '函评全 A 上会', '青基一击必中', '面上顺利获批'],
+    };
+  }
 
   if (shrine.id === 'jour-urge') {
     return {

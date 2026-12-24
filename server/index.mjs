@@ -54,6 +54,8 @@ const SEED_STATE = {
   totalIncense: 765420,
   totalMerit: 2894510,
   shrineCounts: {
+    'special-grad': 38888,
+    'special-nsfc': 39999,
     'conf-cvpr': 25642,
     'conf-neurips': 23409,
     'conf-icml': 18280,

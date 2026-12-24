@@ -1,3 +1,4 @@
+import { localizeFortuneGrade, type Lang } from './i18n';
 import type { Fortune } from '../types';
 
 function wrapText(
@@ -33,7 +34,9 @@ export function generateFortunePosterDataUrl(
   fortune: Fortune,
   shrineName: string,
   cleansed: boolean,
+  lang: Lang = 'zh',
 ): string {
+  const isEn = lang === 'en';
   const width = 760;
   const height = 1080;
   const canvas = document.createElement('canvas');
@@ -78,34 +81,46 @@ export function generateFortunePosterDataUrl(
 
   // Top header
   ctx.fillStyle = '#7d5c28';
-  ctx.font = '600 22px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = isEn
+    ? '700 22px "Plus Jakarta Sans", "Noto Serif SC", sans-serif'
+    : '600 22px "Noto Serif SC", "Songti SC", serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`Accept 寺 · ${shrineName} 学术灵签`, width / 2, 102);
+  ctx.fillText(
+    isEn ? `ACCEPT TEMPLE · ${shrineName} Academic Oracle` : `Accept 寺 · ${shrineName} 学术灵签`,
+    width / 2,
+    102,
+  );
 
   // Fortune code
   ctx.fillStyle = '#5a4326';
-  ctx.font = '600 24px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = isEn
+    ? '700 22px "Plus Jakarta Sans", sans-serif'
+    : '600 24px "Noto Serif SC", "Songti SC", serif';
   ctx.fillText(fortune.code, width / 2, 154);
 
   // Grade badge
-  const displayGrade = cleansed ? '上吉签（已化煞）' : fortune.grade;
+  const displayGrade = localizeFortuneGrade(fortune.grade, cleansed, lang);
   const badgeColor =
-    displayGrade.includes('上上') || displayGrade.includes('上吉')
+    cleansed || fortune.grade.includes('上上') || fortune.grade.includes('上吉')
       ? '#b52f28'
-      : displayGrade.includes('化煞')
+      : fortune.grade.includes('化煞')
         ? '#7c4a1e'
         : '#8b6525';
 
   ctx.fillStyle = badgeColor;
-  ctx.fillRect(width / 2 - 140, 178, 280, 62);
+  ctx.fillRect(width / 2 - 160, 178, 320, 62);
   ctx.fillStyle = '#fbf4e4';
-  ctx.font = '700 32px "Noto Serif SC", "Songti SC", serif';
-  ctx.fillText(displayGrade, width / 2, 220);
+  ctx.font = isEn
+    ? '800 28px "Plus Jakarta Sans", sans-serif'
+    : '700 32px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText(displayGrade, width / 2, 219);
 
   // Title
   ctx.fillStyle = '#261c14';
-  ctx.font = '700 34px "Noto Serif SC", "Songti SC", serif';
-  ctx.fillText(fortune.title, width / 2, 296);
+  ctx.font = isEn
+    ? '800 26px "Plus Jakarta Sans", sans-serif'
+    : '700 34px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText(fortune.title, width / 2, 294);
 
   // Divider
   ctx.strokeStyle = 'rgba(157, 122, 58, 0.45)';
@@ -117,7 +132,9 @@ export function generateFortunePosterDataUrl(
 
   // Poem block
   ctx.fillStyle = '#1f1610';
-  ctx.font = '700 32px "Ma Shan Zheng", "KaiTi", "Noto Serif SC", serif';
+  ctx.font = isEn
+    ? '700 23px "Noto Serif SC", Georgia, serif'
+    : '700 32px "Ma Shan Zheng", "KaiTi", "Noto Serif SC", serif';
   let poemY = 392;
   fortune.poem.forEach((line) => {
     ctx.fillText(line, width / 2, poemY);
@@ -133,21 +150,41 @@ export function generateFortunePosterDataUrl(
   // Interpretation
   ctx.textAlign = 'left';
   ctx.fillStyle = '#7c2d23';
-  ctx.font = '700 22px "Noto Serif SC", "Songti SC", serif';
-  ctx.fillText('【解签】', 86, 658);
+  ctx.font = isEn
+    ? '800 20px "Plus Jakarta Sans", sans-serif'
+    : '700 22px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText(isEn ? '[Oracle Reading]' : '【解签】', 86, 658);
 
   ctx.fillStyle = '#33261b';
-  ctx.font = '400 22px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = isEn
+    ? '500 19px "Plus Jakarta Sans", sans-serif'
+    : '400 22px "Noto Serif SC", "Songti SC", serif';
   const interpText = cleansed && fortune.cleansedHint ? fortune.cleansedHint : fortune.interpretation;
-  const afterInterpY = wrapText(ctx, interpText, 86, 696, width - 172, 34);
+  const afterInterpY = wrapText(ctx, interpText, 86, 694, width - 172, isEn ? 30 : 34);
 
   // Yi / Ji
   ctx.fillStyle = '#2d5a3c';
-  ctx.font = '700 20px "Noto Serif SC", "Songti SC", serif';
-  const afterYiY = wrapText(ctx, `宜：${fortune.yi}`, 86, afterInterpY + 22, width - 250, 30);
+  ctx.font = isEn
+    ? '700 18px "Plus Jakarta Sans", sans-serif'
+    : '700 20px "Noto Serif SC", "Songti SC", serif';
+  const afterYiY = wrapText(
+    ctx,
+    isEn ? `Do: ${fortune.yi}` : `宜：${fortune.yi}`,
+    86,
+    afterInterpY + 20,
+    width - 250,
+    28,
+  );
 
   ctx.fillStyle = '#9c2f27';
-  wrapText(ctx, `忌：${fortune.ji}`, 86, afterYiY + 12, width - 250, 30);
+  wrapText(
+    ctx,
+    isEn ? `Avoid: ${fortune.ji}` : `忌：${fortune.ji}`,
+    86,
+    afterYiY + 12,
+    width - 250,
+    28,
+  );
 
   // Cinnabar red seal (bottom right)
   const sealX = width - 196;
@@ -171,9 +208,17 @@ export function generateFortunePosterDataUrl(
   // Footer
   ctx.textAlign = 'center';
   ctx.fillStyle = '#7c6543';
-  ctx.font = '400 18px "Noto Serif SC", "Songti SC", serif';
-  const today = new Date().toLocaleDateString('zh-CN');
-  ctx.fillText(`求签日期：${today}  ·  愿天下投稿人皆得 Accept`, width / 2, height - 66);
+  ctx.font = isEn
+    ? '500 16px "Plus Jakarta Sans", sans-serif'
+    : '400 18px "Noto Serif SC", "Songti SC", serif';
+  const today = new Date().toLocaleDateString(isEn ? 'en-US' : 'zh-CN');
+  ctx.fillText(
+    isEn
+      ? `Date: ${today}  ·  May Every Submission Receive ACCEPT`
+      : `求签日期：${today}  ·  愿天下投稿人皆得 Accept`,
+    width / 2,
+    height - 66,
+  );
 
   return canvas.toDataURL('image/png');
 }

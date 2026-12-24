@@ -1,16 +1,60 @@
 import type { Fortune, Shrine } from '../types';
 
-/** Draw a fortune deeply tailored to the currently visited Shrine (Conference vs Journal vs Apex) */
+/** Draw a fortune deeply tailored to the currently visited Shrine (Conference vs Journal vs Graduation vs NSFC) */
 export function drawShrineFortune(shrine: Shrine): Fortune {
+  const isGrad = shrine.id === 'special-grad';
+  const isNsfc = shrine.id === 'special-nsfc';
   const isJournal = shrine.ladder === 'journal';
   const pool = FORTUNES.filter((f) => {
+    if ((isGrad || isNsfc) && (f.id === 1 || f.id === 3 || f.id === 16)) return false;
     // Keep journal-specific slips for journals and conference-specific slips for conferences
     if (isJournal && f.id === 1) return false; // Oral slip -> conference
-    if (!isJournal && f.id === 3) return false; // 小修直录 -> journal
+    if (!isJournal && !isGrad && !isNsfc && f.id === 3) return false; // 小修直录 -> journal
     return true;
   });
   const base = pool[Math.floor(Math.random() * pool.length)] ?? FORTUNES[0];
   const n = shrine.name;
+
+  if (isGrad) {
+    const gradTitle = `${n} · ${base.title
+      .replace('Rebuttal 翻盘', '盲审高分过关')
+      .replace('AC 慧眼', '答辩主席力赞')
+      .replace('双盲护体', '双盲外审全优')
+      .replace('大修之后', '精修定稿之后')}`;
+    return {
+      ...base,
+      code: `${n} · ${base.code}`,
+      title: gradTitle,
+      interpretation: `【毕业神殿专属签意】${base.interpretation} 此签应验于「毕业神殿」（查重 · 双盲外审 · 学位答辩），双盲外审专家与答辩委员会对你的学位论文整体框架颇为认可，稳步打磨章节逻辑与答辩 PPT 即可顺顺利利拿双证毕业！`,
+      yi: '核对大论文目录页码与图表编号、精炼答辩 PPT 核心创新点、提前演练 15 分钟陈述',
+      ji: '送审前夜通宵大幅改动章节结构导致编号错乱',
+      sealText: base.needsCleansing ? base.sealText : '顺利毕业',
+      cleansedHint: base.cleansedHint
+        ? '【毕业神殿化煞圆满】外审疑虑尽消！转签为【上吉 · 盲审稳过】，答辩委员会必全票通过准予毕业！'
+        : undefined,
+    };
+  }
+
+  if (isNsfc) {
+    const nsfcTitle = `${n} · ${base.title
+      .replace('Spotlight 照耀', '函评全A上会')
+      .replace('Rebuttal 翻盘', '会评力挺立项')
+      .replace('AC 慧眼', '主审专家强推')
+      .replace('双盲护体', '立项依据精纯')}`;
+    return {
+      ...base,
+      code: `${n} · ${base.code}`,
+      title: nsfcTitle,
+      interpretation: `【国自然神殿专属签意】${base.interpretation} 此签应验于「国自然神殿」（青基 / 面上 / 优青 / 杰青 / 博后基金），函评通讯专家与学部会评专家组对本子的科学问题与研究基础颇具共鸣，八月放榜有望喜提立项资助！`,
+      yi: '凝练关键科学问题、打磨立项依据与技术路线图、严查预算表与代表作格式',
+      ji: '研究内容铺得过散缺乏聚焦、临交本子前仓促更换核心科学假说',
+      sealText: base.needsCleansing ? base.sealText : '基金高中',
+      cleansedHint: base.cleansedHint
+        ? '【国自然神殿化煞圆满】评审挑剔之气已散！转签为【上吉 · 函评优推上会】，八月金榜必有佳音！'
+        : undefined,
+    };
+  }
+
   const role = isJournal ? 'AE 与主编' : 'Area Chair 与审稿人';
   const stage = isJournal ? '审稿与返修' : '初审与 Rebuttal';
 

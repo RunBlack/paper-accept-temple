@@ -5,18 +5,28 @@ import {
   Compass,
   Download,
   Flame,
+  GraduationCap,
+  Landmark,
   RefreshCw,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { drawShrineFortune } from '../data/fortunes';
-import { CONFERENCE_SHRINES, JOURNAL_SHRINES } from '../data/shrines';
+import { CONFERENCE_SHRINES, JOURNAL_SHRINES, SPECIAL_SHRINES } from '../data/shrines';
 import {
   getConferenceRankTag,
   getShortDdlBadge,
   getSortedConferenceShrines,
   type CcfddlConference,
 } from '../lib/ccfddl';
+import {
+  localizeFortune,
+  localizeFortuneGrade,
+  localizeShortVenueName,
+  localizeShrineMeta,
+  localizeVenueName,
+  useLang,
+} from '../lib/i18n';
 import { generateFortunePosterDataUrl } from '../lib/poster';
 import { soundEngine } from '../lib/sound';
 import { FortuneTube3D, type DivinationPhase } from './FortuneTube3D';
@@ -32,18 +42,43 @@ interface FortuneHallProps {
 
 interface DivinationIntention {
   id: string;
-  label: string;
-  desc: string;
+  labelZh: string;
+  descZh: string;
+  labelEn: string;
+  descEn: string;
 }
 
 const INTENTIONS: DivinationIntention[] = [
-  { id: 'accept', label: '问一投录用', desc: '初审顺遂 · 直通录用' },
-  { id: 'rebuttal', label: '问返修翻盘', desc: 'Rebuttal / 大修逆转' },
-  { id: 'exp', label: '问实验收敛', desc: '炼丹出圣 · 指标夺魁' },
-  { id: 'reviewer', label: '问审稿贵人', desc: '主编慧眼 · 审稿慈悲' },
+  {
+    id: 'accept',
+    labelZh: '问一投录用',
+    descZh: '初审顺遂 · 直通录用',
+    labelEn: 'First-Try Accept',
+    descEn: 'Smooth review · Direct Accept',
+  },
+  {
+    id: 'rebuttal',
+    labelZh: '问返修翻盘',
+    descZh: 'Rebuttal / 大修逆转',
+    labelEn: 'Rebuttal Comeback',
+    descEn: 'Turn borderline into Accept',
+  },
+  {
+    id: 'exp',
+    labelZh: '问实验收敛',
+    descZh: '炼丹出圣 · 指标夺魁',
+    labelEn: 'SOTA Convergence',
+    descEn: 'Zero OOM · Beat all baselines',
+  },
+  {
+    id: 'reviewer',
+    labelZh: '问审稿贵人',
+    descZh: '主编慧眼 · 审稿慈悲',
+    labelEn: 'Merciful Reviewers',
+    descEn: 'Champion AC/AE · Kind peers',
+  },
 ];
 
-/** Imperial Jade-Tipped Rosewood Scroll Roller Bar (紫檀嵌汉白玉立轴天杆/地杆) */
 function ImperialScrollRoller({ top = false }: { top?: boolean }) {
   return (
     <div className="relative flex w-full items-center select-none">
@@ -67,11 +102,45 @@ function ImperialScrollRoller({ top = false }: { top?: boolean }) {
   );
 }
 
-/** Authentic 2x2 Square Chinese Cinnabar Stamp (方正四字篆意朱砂大印) */
-function SquareCinnabarSeal({ text }: { text: string }) {
+const EN_SEAL_LABELS: Record<string, string> = {
+  ORAL: 'ORAL PASS',
+  SPOT: 'SPOTLIGHT',
+  ACPT: 'ACCEPTED',
+  SOTA: 'SOTA GOLD',
+  RISE: 'COMEBACK',
+  ALLY: 'AC ALLY',
+  SAFE: 'ACCEPTED',
+  KIND: 'BLESSED',
+  PASS: 'APPROVED',
+  FIG1: 'BRILLIANT',
+  TEAM: 'SYNERGY',
+  CALM: 'SERENE',
+  CARE: 'VERIFIED',
+  WISE: 'PRECISE',
+  WARD: 'CLEANSED',
+  HEAL: 'STABLE',
+  TURN: 'FORTUNE',
+  GRAD: 'GRADUATED',
+  FUND: 'GRANT WON',
+};
+
+function SquareCinnabarSeal({ text, isEn }: { text: string; isEn: boolean }) {
+  if (isEn) {
+    const label = EN_SEAL_LABELS[text] ?? text;
+    return (
+      <div className="cinnabar-seal animate-seal-slam inline-flex flex-col items-center justify-center rounded-md px-3 py-1.5 text-center shadow-sm">
+        <span className="font-venue-display text-[9px] font-bold tracking-[0.2em] opacity-80">
+          IMPERIAL SEAL
+        </span>
+        <span className="font-venue-display text-sm font-black tracking-wider leading-tight">
+          {label}
+        </span>
+      </div>
+    );
+  }
   const chars = Array.from(text.slice(0, 4));
   return (
-    <div className="cinnabar-seal animate-seal-slam inline-grid h-13 w-13 grid-cols-2 place-items-center rounded-md p-1 font-brush text-[17px] font-black leading-none shadow-sm">
+    <div className="cinnabar-seal animate-seal-slam font-brush inline-grid h-13 w-13 grid-cols-2 place-items-center rounded-md p-1 text-[17px] font-black leading-none shadow-sm">
       {chars.map((c, idx) => (
         <span key={idx}>{c}</span>
       ))}
@@ -86,9 +155,15 @@ export function FortuneHall({
   ccfddlMap = {},
   onMeritEarned,
 }: FortuneHallProps) {
+  const { lang } = useLang();
+  const isEn = lang === 'en';
+  const shrineMeta = localizeShrineMeta(selectedShrine, lang);
+  const shrineDisplayName = localizeVenueName(selectedShrine.name, lang);
+  const shrineShortName = localizeShortVenueName(selectedShrine.name, lang);
+
   const [phase, setPhase] = useState<DivinationPhase>('idle');
   const [intention, setIntention] = useState<DivinationIntention>(INTENTIONS[0]);
-  const [fortune, setFortune] = useState<Fortune | null>(null);
+  const [rawFortune, setRawFortune] = useState<Fortune | null>(null);
   const [sealStamped, setSealStamped] = useState(false);
   const [cleanseCount, setCleanseCount] = useState(0);
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
@@ -97,6 +172,7 @@ export function FortuneHall({
   const ribbonRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
 
+  const fortune = rawFortune ? localizeFortune(rawFortune, selectedShrine, lang) : null;
   const isCleansed = Boolean(fortune?.needsCleansing && cleanseCount >= 9);
 
   const clearRitualTimers = () => {
@@ -111,7 +187,7 @@ export function FortuneHall({
   useEffect(() => {
     clearRitualTimers();
     setPhase('idle');
-    setFortune(null);
+    setRawFortune(null);
     setSealStamped(false);
     setPosterUrl(null);
     setCleanseCount(0);
@@ -126,19 +202,17 @@ export function FortuneHall({
     clearRitualTimers();
 
     const picked = drawShrineFortune(selectedShrine);
-    setFortune(picked);
+    setRawFortune(picked);
     setSealStamped(false);
     setPosterUrl(null);
     setCleanseCount(0);
     setPhase('shaking');
     soundEngine.playBambooShake();
 
-    // 2.06s: 5 steady tilted axial wrist shakes complete -> single protruding stick tips over the lip & drops onto the wooden altar ("啪·嗒嗒")
     const t1 = window.setTimeout(() => {
       setPhase('dropping');
     }, 2060);
 
-    // 2.64s: Fallen stick rises upright to show engraved fortune + Temple Bell chimes + Xuan-paper hanging scroll unrolls!
     const t2 = window.setTimeout(() => {
       setDrawKey((prev) => prev + 1);
       setPhase('revealed');
@@ -146,7 +220,6 @@ export function FortuneHall({
       onMeritEarned(5);
     }, 2640);
 
-    // 3.24s: Square 2x2 Cinnabar Seal slams onto the rice paper!
     const t3 = window.setTimeout(() => {
       setSealStamped(true);
       soundEngine.playSealStamp();
@@ -169,51 +242,84 @@ export function FortuneHall({
 
   const handleDownloadPoster = () => {
     if (!fortune) return;
-    const url = generateFortunePosterDataUrl(fortune, selectedShrine.name, isCleansed);
+    const url = generateFortunePosterDataUrl(fortune, shrineDisplayName, isCleansed, lang);
     setPosterUrl(url);
     const link = document.createElement('a');
-    link.download = `Accept寺-${selectedShrine.name}-${fortune.title.split('·')[0].trim()}.png`;
+    link.download = `AcceptTemple-${shrineDisplayName}-Oracle.png`;
     link.href = url;
     link.click();
   };
 
   const currentLadderList =
-    selectedShrine.ladder === 'conference' ? CONFERENCE_SHRINES : JOURNAL_SHRINES;
+    selectedShrine.ladder === 'special'
+      ? SPECIAL_SHRINES
+      : selectedShrine.ladder === 'conference'
+        ? CONFERENCE_SHRINES
+        : JOURNAL_SHRINES;
 
-  const shortSlipCode = fortune?.code.split('·').pop()?.trim() || '第一签';
-  const displayGrade = isCleansed ? '上吉签' : fortune?.grade || '上上签';
+  // Keep 3D wooden slip face crisp in Chinese seal characters while UI adapts cleanly to zh/en
+  const shortSlipCodeZh = rawFortune?.code.split('·').pop()?.trim() || '第一签';
+  const stickGradeZh = isCleansed ? '上吉签' : rawFortune?.grade || '上上签';
+  const displayGradeText = fortune
+    ? localizeFortuneGrade(fortune.grade, isCleansed, lang)
+    : isEn
+      ? 'Supreme Luck'
+      : '上上签';
+  const intentionLabel = isEn ? intention.labelEn : intention.labelZh;
 
   const leftCouplet =
-    selectedShrine.ladder === 'conference'
-      ? '金筒摇开凌霄路，一签直指主会门'
-      : '紫檀响彻长明殿，朱印钦定顶刊篇';
+    selectedShrine.id === 'special-grad'
+      ? '金筒摇开青云路，盲审全优答辩过'
+      : selectedShrine.id === 'special-nsfc'
+        ? '紫檀响彻基金殿，函评全优立项成'
+        : selectedShrine.ladder === 'conference'
+          ? '金筒摇开凌霄路，一签直指主会门'
+          : '紫檀响彻长明殿，朱印钦定顶刊篇';
   const rightCouplet =
-    selectedShrine.ladder === 'conference'
-      ? '心诚自有神明佑，三审全绿捷报频'
-      : '墨香化作祥云起，小修直录喜临门';
+    selectedShrine.id === 'special-grad'
+      ? '寒窗数载终圆满，盛夏拨穗领双证'
+      : selectedShrine.id === 'special-nsfc'
+        ? '科学妙笔惊四座，金秋八月喜报临'
+        : selectedShrine.ladder === 'conference'
+          ? '心诚自有神明佑，三审全绿捷报频'
+          : '墨香化作祥云起，小修直录喜临门';
 
   return (
     <div className="relative space-y-3">
-      {/* Flanking Wide-Screen Ceremonial Divination Pillars (左右镇殿楹联屏风，与上香殿/木鱼殿风格统一) */}
-      <aside className="pointer-events-none fixed left-3 top-[168px] z-20 hidden w-[178px] flex-col items-center rounded-2xl border border-[#ffe28a]/35 bg-gradient-to-b from-[#6e1912]/88 via-[#4d110c]/90 to-[#330b07]/92 p-3.5 shadow-2xl backdrop-blur-md 2xl:left-5 2xl:w-[200px] xl:flex">
-        <span className="font-calligraphy border-b border-[#ffe28a]/30 pb-1.5 text-lg tracking-[0.22em] text-[#ffea9e]">
-          天机问卜
+      {/* Flanking Wide-Screen Ceremonial Divination Pillars (2xl+ only so 1280-1535px screens never overlap!) */}
+      <aside className="pointer-events-none fixed left-5 top-[172px] z-20 hidden w-[192px] flex-col items-center rounded-2xl border border-[#ffe28a]/35 bg-gradient-to-b from-[#6e1912]/88 via-[#4d110c]/90 to-[#330b07]/92 p-3.5 shadow-2xl backdrop-blur-md 2xl:flex">
+        <span className={isEn ? 'font-venue-display border-b border-[#ffe28a]/30 pb-1.5 text-sm font-extrabold tracking-wider text-[#ffea9e]' : 'font-calligraphy border-b border-[#ffe28a]/30 pb-1.5 text-lg tracking-[0.22em] text-[#ffea9e]'}>
+          {isEn ? 'DIVINE ORACLE' : '天机问卜'}
         </span>
-        <p className="writing-vertical-rl my-4 h-[310px] text-[16px] font-bold leading-relaxed tracking-[0.18em] text-[#fff5dc] drop-shadow-[0_2px_8px_rgba(255,210,85,0.4)]">
-          {leftCouplet}
-        </p>
-        <span className="text-[10.5px] text-[#e6c995]">所求 · {intention.label}</span>
+        {isEn ? (
+          <p className="my-5 flex h-[280px] items-center text-center font-venue text-sm font-semibold leading-relaxed text-[#fff5dc]">
+            “Shake the rosewood cylinder with a steady heart — one golden bamboo slip reveals your destiny.”
+          </p>
+        ) : (
+          <p className="writing-vertical-rl my-4 h-[310px] text-[16px] font-bold leading-relaxed tracking-[0.18em] text-[#fff5dc] drop-shadow-[0_2px_8px_rgba(255,210,85,0.4)]">
+            {leftCouplet}
+          </p>
+        )}
+        <span className="truncate max-w-full text-[10.5px] text-[#e6c995]">
+          {isEn ? intentionLabel : `所求 · ${intentionLabel}`}
+        </span>
       </aside>
 
-      <aside className="pointer-events-none fixed right-3 top-[168px] z-20 hidden w-[178px] flex-col items-center rounded-2xl border border-[#ffe28a]/35 bg-gradient-to-b from-[#6e1912]/88 via-[#4d110c]/90 to-[#330b07]/92 p-3.5 shadow-2xl backdrop-blur-md 2xl:right-5 2xl:w-[200px] xl:flex">
-        <span className="font-calligraphy border-b border-[#ffe28a]/30 pb-1.5 text-lg tracking-[0.22em] text-[#ffea9e]">
-          灵签护佑
+      <aside className="pointer-events-none fixed right-5 top-[172px] z-20 hidden w-[192px] flex-col items-center rounded-2xl border border-[#ffe28a]/35 bg-gradient-to-b from-[#6e1912]/88 via-[#4d110c]/90 to-[#330b07]/92 p-3.5 shadow-2xl backdrop-blur-md 2xl:flex">
+        <span className={isEn ? 'font-venue-display border-b border-[#ffe28a]/30 pb-1.5 text-sm font-extrabold tracking-wider text-[#ffea9e]' : 'font-calligraphy border-b border-[#ffe28a]/30 pb-1.5 text-lg tracking-[0.22em] text-[#ffea9e]'}>
+          {isEn ? 'SACRED BLESSING' : '灵签护佑'}
         </span>
-        <p className="writing-vertical-rl my-4 h-[310px] text-[16px] font-bold leading-relaxed tracking-[0.18em] text-[#fff5dc] drop-shadow-[0_2px_8px_rgba(255,210,85,0.4)]">
-          {rightCouplet}
-        </p>
+        {isEn ? (
+          <p className="my-5 flex h-[280px] items-center text-center font-venue text-sm font-semibold leading-relaxed text-[#fff5dc]">
+            “Sincere effort draws merciful reviewers — may every evaluation return green and victorious!”
+          </p>
+        ) : (
+          <p className="writing-vertical-rl my-4 h-[310px] text-[16px] font-bold leading-relaxed tracking-[0.18em] text-[#fff5dc] drop-shadow-[0_2px_8px_rgba(255,210,85,0.4)]">
+            {rightCouplet}
+          </p>
+        )}
         <span className="font-venue truncate max-w-full text-[10.5px] text-[#e6c995]">
-          {selectedShrine.name} · 第{selectedShrine.tier}重
+          {shrineShortName}
         </span>
       </aside>
 
@@ -225,10 +331,38 @@ export function FortuneHall({
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#ffe28a]/40 bg-[#ffe28a]/12 px-3 py-1 text-xs font-semibold text-[#ffea9e] hover:bg-[#ffe28a]/25 cursor-pointer"
         >
           <Compass className="h-3.5 w-3.5" />
-          返回双天梯
+          {isEn ? 'Back to Stairs' : '返回双天梯'}
         </button>
 
-        <div className="flex shrink-0 rounded-xl border border-[#ffe28a]/25 bg-black/30 p-0.5 text-xs">
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-[#ffe28a]/25 bg-black/30 p-0.5 text-xs">
+          {SPECIAL_SHRINES.map((sp) => {
+            const isGrad = sp.id === 'special-grad';
+            const Icon = isGrad ? GraduationCap : Landmark;
+            const active = selectedShrine.id === sp.id;
+            return (
+              <button
+                key={sp.id}
+                type="button"
+                onClick={() => onSelectShrine(sp)}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold transition cursor-pointer ${
+                  active
+                    ? 'bg-gradient-to-r from-[#d43224] to-[#9e1c12] text-[#fff8e8] shadow'
+                    : 'text-[#ffe699] hover:bg-[#ffe28a]/15 hover:text-white'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>
+                  {isGrad
+                    ? isEn
+                      ? 'Graduation'
+                      : '毕业神殿'
+                    : isEn
+                      ? 'NSFC Grant'
+                      : '国自然神殿'}
+                </span>
+              </button>
+            );
+          })}
           <button
             type="button"
             onClick={() => {
@@ -244,7 +378,7 @@ export function FortuneHall({
                 : 'text-[#dec79e] hover:text-white'
             }`}
           >
-            顶会殿
+            {isEn ? 'Conferences' : '顶会殿'}
           </button>
           <button
             type="button"
@@ -261,14 +395,14 @@ export function FortuneHall({
                 : 'text-[#dec79e] hover:text-white'
             }`}
           >
-            顶刊殿
+            {isEn ? 'Journals' : '顶刊殿'}
           </button>
         </div>
 
         <button
           type="button"
           onClick={() => scrollRibbon(-1)}
-          aria-label="向左滚动殿堂列表"
+          aria-label="Scroll left"
           className="shrink-0 rounded-lg border border-[#ffe28a]/25 bg-black/25 p-1 text-[#ffe699] hover:bg-[#ffe28a]/15 cursor-pointer"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -284,71 +418,97 @@ export function FortuneHall({
           }}
           className="shrine-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto pb-1 pt-0.5"
         >
-          {(selectedShrine.ladder === 'conference'
-            ? getSortedConferenceShrines(CONFERENCE_SHRINES, ccfddlMap)
-            : [...currentLadderList].sort((a, b) => b.tier - a.tier)
+          {(selectedShrine.ladder === 'special'
+            ? [...SPECIAL_SHRINES, ...getSortedConferenceShrines(CONFERENCE_SHRINES, ccfddlMap).slice(0, 12)]
+            : selectedShrine.ladder === 'conference'
+              ? getSortedConferenceShrines(CONFERENCE_SHRINES, ccfddlMap)
+              : [...currentLadderList].sort((a, b) => b.tier - a.tier)
           ).map((shrine) => {
-              const active = shrine.id === selectedShrine.id;
-              const isConf = shrine.ladder === 'conference' && shrine.tier < 33;
-              const ddl = isConf ? getShortDdlBadge(ccfddlMap[shrine.id]) : null;
-              return (
-                <button
-                  key={shrine.id}
-                  type="button"
-                  onClick={() => onSelectShrine(shrine)}
-                  className={`font-venue inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                    active
-                      ? 'bg-gradient-to-r from-[#c8382d] to-[#962018] text-[#fff8e8] shadow'
-                      : 'text-[#ead7b7] hover:bg-[#ffe28a]/14 hover:text-[#ffea9e]'
-                  }`}
-                >
-                  <span>
-                    {isConf ? `CCF-${getConferenceRankTag(shrine)}` : `${shrine.tier}重`} · {shrine.name}
+            const active = shrine.id === selectedShrine.id;
+            const isSpecial = shrine.ladder === 'special';
+            const isConf = shrine.ladder === 'conference' && shrine.tier < 33;
+            const ddl = isConf ? getShortDdlBadge(ccfddlMap[shrine.id], lang) : null;
+            return (
+              <button
+                key={shrine.id}
+                type="button"
+                onClick={() => onSelectShrine(shrine)}
+                className={`font-venue inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  active
+                    ? 'bg-gradient-to-r from-[#c8382d] to-[#962018] text-[#fff8e8] shadow'
+                    : 'text-[#ead7b7] hover:bg-[#ffe28a]/14 hover:text-[#ffea9e]'
+                }`}
+              >
+                <span>
+                  {isSpecial
+                    ? isEn
+                      ? 'Supreme'
+                      : '镇寺'
+                    : isConf
+                      ? `CCF-${getConferenceRankTag(shrine)}`
+                      : isEn
+                        ? `T${shrine.tier}`
+                        : `${shrine.tier}重`}{' '}
+                  · {localizeVenueName(shrine.name, lang)}
+                </span>
+                {ddl && (
+                  <span
+                    className={`rounded px-1 text-[10px] font-bold ${
+                      ddl.status === 'urgent'
+                        ? 'bg-[#e03528] text-white'
+                        : 'bg-white/12 text-[#ffe699]'
+                    }`}
+                  >
+                    {ddl.label}
                   </span>
-                  {ddl && (
-                    <span
-                      className={`rounded px-1 text-[10px] font-bold ${
-                        ddl.status === 'urgent'
-                          ? 'bg-[#e03528] text-white'
-                          : 'bg-white/12 text-[#ffe699]'
-                      }`}
-                    >
-                      {ddl.label}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                )}
+              </button>
+            );
+          })}
         </div>
 
         <button
           type="button"
           onClick={() => scrollRibbon(1)}
-          aria-label="向右滚动殿堂列表"
+          aria-label="Scroll right"
           className="shrink-0 rounded-lg border border-[#ffe28a]/25 bg-black/25 p-1 text-[#ffe699] hover:bg-[#ffe28a]/15 cursor-pointer"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Main Two-Column Divination Sanctuary — Engineered to fit cleanly within 1600x920 without scrolling! */}
+      {/* Main Two-Column Divination Sanctuary */}
       <div className="grid items-stretch gap-4 lg:grid-cols-12">
         {/* LEFT ALTAR: 3D Bagua-Pedestal Rosewood & Gold Fortune Cylinder */}
         <div className="glass-hud relative flex flex-col justify-between overflow-hidden rounded-3xl p-4 sm:p-5 lg:col-span-5">
           <div className="pointer-events-none absolute -top-14 left-1/2 h-40 w-64 -translate-x-1/2 rounded-full bg-radial from-[#ffd86e]/25 via-transparent to-transparent blur-2xl" />
 
           <div className="relative z-10 text-center">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#ffe28a]/40 bg-[#ffe28a]/12 px-3 py-0.5 text-[11px] font-semibold text-[#ffe89e]">
-              <Sparkles className="h-3 w-3" />
-              <span>
-                第 {selectedShrine.tier} 重 · {selectedShrine.name} · 问卜灵签殿
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#ffe28a]/40 bg-[#ffe28a]/12 px-3 py-0.5 text-[11px] font-semibold text-[#ffe89e]">
+              <Sparkles className="h-3 w-3 shrink-0" />
+              <span className="truncate">
+                {selectedShrine.ladder === 'special'
+                  ? isEn
+                    ? `Supreme Sanctuary · ${shrineShortName}`
+                    : `镇寺主殿 · ${selectedShrine.name} · 问卜灵签`
+                  : isEn
+                    ? `Tier ${selectedShrine.tier} · ${shrineShortName} · Oracle Hall`
+                    : `第 ${selectedShrine.tier} 重 · ${selectedShrine.name} · 问卜灵签殿`}
               </span>
             </div>
-            <h2 className="font-calligraphy mt-1.5 text-2xl tracking-[0.18em] text-[#fff4d6] sm:text-3xl">
-              紫檀鎏金签筒
+            <h2
+              className={
+                isEn
+                  ? 'font-venue-display mt-1.5 text-2xl font-extrabold tracking-wider text-[#fff4d6]'
+                  : 'font-calligraphy mt-1.5 text-2xl tracking-[0.18em] text-[#fff4d6] sm:text-3xl'
+              }
+            >
+              {isEn ? '3D FORTUNE CYLINDER' : '紫檀鎏金签筒'}
             </h2>
             <p className="mt-0.5 text-[11.5px] text-[#d6be96]">
-              供奉：{selectedShrine.deity} · 择定所问之事，执筒诚心摇签
+              {isEn
+                ? `${shrineMeta.deity} · Pick your question & shake gently`
+                : `供奉：${selectedShrine.deity} · 择定所问之事，执筒诚心摇签`}
             </p>
           </div>
 
@@ -368,8 +528,12 @@ export function FortuneHall({
                       : 'border-[#ffe28a]/20 bg-black/25 hover:border-[#ffe28a]/45'
                   }`}
                 >
-                  <p className="text-xs font-extrabold text-[#fff6e2]">{item.label}</p>
-                  <p className="truncate text-[10px] text-[#d9c096]">{item.desc}</p>
+                  <p className="text-xs font-extrabold text-[#fff6e2]">
+                    {isEn ? item.labelEn : item.labelZh}
+                  </p>
+                  <p className="truncate text-[10px] text-[#d9c096]">
+                    {isEn ? item.descEn : item.descZh}
+                  </p>
                 </button>
               );
             })}
@@ -379,8 +543,8 @@ export function FortuneHall({
           <div className="relative w-full">
             <FortuneTube3D
               phase={phase}
-              stickGradeLabel={displayGrade}
-              stickCodeLabel={shortSlipCode}
+              stickGradeLabel={stickGradeZh}
+              stickCodeLabel={shortSlipCodeZh}
               onClickTube={drawFortune}
             />
 
@@ -395,52 +559,72 @@ export function FortuneHall({
                 }`}
               >
                 {phase === 'shaking'
-                  ? '✦ 稳倾签筒 · 顺轴轻抖竹签哗啦渐出一签... ✦'
+                  ? isEn
+                    ? '✦ Tilting 38° · Shaking Bamboo Bundle Gently... ✦'
+                    : '✦ 稳倾签筒 · 顺轴轻抖竹签哗啦渐出一签... ✦'
                   : phase === 'dropping'
-                    ? `✦ 一签自然滑脱落案！【${shortSlipCode} · ${displayGrade}】 ✦`
+                    ? isEn
+                      ? `✦ One Slip Dropped onto the Altar! [${displayGradeText}] ✦`
+                      : `✦ 一签自然滑脱落案！【${shortSlipCodeZh} · ${stickGradeZh}】 ✦`
                     : phase === 'revealed'
-                      ? '✦ 已得天命灵签 · 拖拽可 360° 赏玩签筒 ✦'
-                      : '✦ 点击 3D 签筒或下方圣令按钮 · 诚心求签 ✦'}
+                      ? isEn
+                        ? '✦ Destiny Slip Drawn · Drag 360° to Inspect Cylinder ✦'
+                        : '✦ 已得天命灵签 · 拖拽可 360° 赏玩签筒 ✦'
+                      : isEn
+                        ? '✦ Click 3D Cylinder or Button Below to Draw Fortune ✦'
+                        : '✦ 点击 3D 签筒或下方圣令按钮 · 诚心求签 ✦'}
               </span>
             </div>
           </div>
 
-          {/* Grand Imperial Draw CTA */}
           <button
             type="button"
             onClick={drawFortune}
             disabled={phase === 'shaking' || phase === 'dropping'}
-            className="relative z-10 mt-2.5 flex w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-[#ffe899] bg-gradient-to-r from-[#8f1c13] via-[#c72e20] to-[#8f1c13] px-5 py-2.5 text-sm font-extrabold tracking-[0.16em] text-[#fff9eb] shadow-[0_8px_24px_rgba(145,28,18,0.55)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-65 sm:text-base cursor-pointer"
+            className="relative z-10 mt-2.5 flex w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-[#ffe899] bg-gradient-to-r from-[#8f1c13] via-[#c72e20] to-[#8f1c13] px-5 py-2.5 text-sm font-extrabold tracking-[0.12em] text-[#fff9eb] shadow-[0_8px_24px_rgba(145,28,18,0.55)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-65 sm:text-base cursor-pointer"
           >
             <Flame className="h-4 w-4 text-[#ffe899]" />
             <span>
               {phase === 'shaking'
-                ? '微倾签筒 · 诚心抖签中...'
+                ? isEn
+                  ? 'Tilting & Shaking...'
+                  : '微倾签筒 · 诚心抖签中...'
                 : phase === 'dropping'
-                  ? '灵签滑落香案...'
+                  ? isEn
+                    ? 'Slip Landing on Altar...'
+                    : '灵签滑落香案...'
                   : phase === 'revealed'
-                    ? '再执金筒 · 重求一签'
-                    : `诚心摇签 · ${intention.label}`}
+                    ? isEn
+                      ? 'Shake Cylinder Again · Draw New Slip'
+                      : '再执金筒 · 重求一签'
+                    : isEn
+                      ? `Shake Cylinder · ${intentionLabel}`
+                      : `诚心摇签 · ${intentionLabel}`}
             </span>
           </button>
         </div>
 
-        {/* RIGHT SANCTUM: Celestial Eight-Trigrams Astrolabe (Pre-Draw) -> Unrolling Imperial Xuan-Paper Scroll (Revealed) */}
+        {/* RIGHT SANCTUM */}
         <div className="flex flex-col justify-center lg:col-span-7">
           {phase !== 'revealed' || !fortune ? (
             <div className="glass-hud relative flex h-full min-h-[455px] flex-col items-center justify-between overflow-hidden rounded-3xl p-5 text-center sm:p-6">
               <div className="w-full max-w-xl pt-1">
                 <ImperialScrollRoller top />
-                <div className="mx-3 rounded-b-xl border-x border-b border-[#ffe28a]/35 bg-gradient-to-r from-[#6b1a12]/90 via-[#96251a]/90 to-[#6b1a12]/90 py-1.5 text-xs font-bold tracking-[0.24em] text-[#ffe8a3] shadow-lg">
+                <div className="mx-3 rounded-b-xl border-x border-b border-[#ffe28a]/35 bg-gradient-to-r from-[#6b1a12]/90 via-[#96251a]/90 to-[#6b1a12]/90 py-1.5 text-xs font-bold tracking-[0.2em] text-[#ffe8a3] shadow-lg">
                   {phase === 'dropping'
-                    ? '灵签已落香案 · 锦轴即将启封'
+                    ? isEn
+                      ? 'UNROLLING IMPERIAL ORACLE SCROLL...'
+                      : '灵签已落香案 · 锦轴即将启封'
                     : phase === 'shaking'
-                      ? '乾坤运转 · 灵签感应中'
-                      : '凌霄天命锦轴 · 候君启封'}
+                      ? isEn
+                        ? 'DIVINING SUBMISSION DESTINY...'
+                        : '乾坤运转 · 灵签感应中'
+                      : isEn
+                        ? 'IMPERIAL ORACLE SCROLL · AWAITING DRAW'
+                        : '凌霄天命锦轴 · 候君启封'}
                 </div>
               </div>
 
-              {/* Rotating Golden Eight-Trigrams Celestial Compass */}
               <div className="relative my-2 flex h-56 w-56 items-center justify-center">
                 <div
                   className={`pointer-events-none absolute inset-0 rounded-full bg-radial from-[#ffd86b]/30 via-[#e08b19]/10 to-transparent blur-xl transition duration-500 ${
@@ -503,11 +687,21 @@ export function FortuneHall({
                   onClick={drawFortune}
                   className="absolute flex h-24 w-24 flex-col items-center justify-center rounded-full border-2 border-[#ffe89c] bg-gradient-to-b from-[#9e2217] to-[#5e1009] shadow-[0_0_24px_rgba(255,204,78,0.45)] transition hover:scale-105 cursor-pointer"
                 >
-                  <span className="font-brush text-2xl text-[#fff7e2]">
-                    {phase === 'shaking' ? '抖签' : phase === 'dropping' ? '落签' : '诚则灵'}
+                  <span className={isEn ? 'font-venue-display text-lg font-extrabold text-[#fff7e2]' : 'font-brush text-2xl text-[#fff7e2]'}>
+                    {phase === 'shaking'
+                      ? isEn
+                        ? 'SHAKE'
+                        : '抖签'
+                      : phase === 'dropping'
+                        ? isEn
+                          ? 'DROP'
+                          : '落签'
+                        : isEn
+                          ? 'DRAW'
+                          : '诚则灵'}
                   </span>
                   <span className="mt-0.5 text-[10px] tracking-widest text-[#ffe294]">
-                    {phase === 'idle' ? '点击摇签' : '天机已动'}
+                    {phase === 'idle' ? (isEn ? 'Click Here' : '点击摇签') : isEn ? 'Divining' : '天机已动'}
                   </span>
                 </div>
               </div>
@@ -515,15 +709,24 @@ export function FortuneHall({
               <div className="w-full max-w-xl space-y-2.5">
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   {[
-                    { step: '壹 · 凝神', detail: `锁定 ${selectedShrine.name}` },
-                    { step: '贰 · 摇筒', detail: intention.label },
-                    { step: '叁 · 启轴', detail: '朱印落纸 · 导出海报' },
+                    {
+                      step: isEn ? 'I · Focus' : '壹 · 凝神',
+                      detail: isEn ? shrineDisplayName : `锁定 ${selectedShrine.name}`,
+                    },
+                    {
+                      step: isEn ? 'II · Shake' : '贰 · 摇筒',
+                      detail: intentionLabel,
+                    },
+                    {
+                      step: isEn ? 'III · Unroll' : '叁 · 启轴',
+                      detail: isEn ? 'Seal & Save Poster' : '朱印落纸 · 导出海报',
+                    },
                   ].map((s, idx) => (
                     <div
                       key={idx}
                       className="rounded-xl border border-[#ffe28a]/25 bg-black/25 px-2.5 py-1.5"
                     >
-                      <p className="font-calligraphy text-xs text-[#ffe89e]">{s.step}</p>
+                      <p className="font-venue text-xs font-bold text-[#ffe89e]">{s.step}</p>
                       <p className="font-venue mt-0.5 truncate text-[10.5px] text-[#dec8a2]">
                         {s.detail}
                       </p>
@@ -534,7 +737,6 @@ export function FortuneHall({
               </div>
             </div>
           ) : (
-            /* UNROLLING IMPERIAL XUAN RICE-PAPER HANGING SCROLL */
             <div key={drawKey} className="mx-auto w-full max-w-2xl pt-1">
               <ImperialScrollRoller top />
 
@@ -544,11 +746,12 @@ export function FortuneHall({
                   <div className="pointer-events-none absolute inset-3 border border-[#b78938]/45" />
 
                   <div className="relative z-10">
-                    {/* Scroll Header */}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b5372a]/30 pb-2">
                       <div>
                         <p className="font-venue text-[11px] font-bold tracking-wider text-[#8c3226]">
-                          ACCEPT 寺 · 第 {selectedShrine.tier} 重殿钦定灵签 · 所求【{intention.label}】
+                          {isEn
+                            ? `ACCEPT TEMPLE · TIER ${selectedShrine.tier} ORACLE · [${intentionLabel}]`
+                            : `ACCEPT 寺 · 第 ${selectedShrine.tier} 重殿钦定灵签 · 所求【${intentionLabel}】`}
                         </p>
                         <p className="font-venue text-sm font-extrabold text-[#4a2e16]">
                           {fortune.code}
@@ -556,7 +759,7 @@ export function FortuneHall({
                       </div>
 
                       <div
-                        className={`rounded-xl border border-[#ffe89e]/80 px-3.5 py-1 text-sm font-black tracking-[0.18em] text-[#fff9eb] shadow ${
+                        className={`rounded-xl border border-[#ffe89e]/80 px-3.5 py-1 text-sm font-black tracking-wider text-[#fff9eb] shadow ${
                           isCleansed ||
                           fortune.grade === '上上签' ||
                           fortune.grade === '上吉签'
@@ -566,25 +769,34 @@ export function FortuneHall({
                               : 'bg-gradient-to-b from-[#9c7224] to-[#6e4e12]'
                         }`}
                       >
-                        {isCleansed ? '上吉签 · 已化煞' : fortune.grade}
+                        {displayGradeText}
                       </div>
                     </div>
 
-                    <h3 className="font-calligraphy mt-2.5 text-center text-xl font-black tracking-[0.12em] text-[#26160c] sm:text-2xl">
+                    <h3
+                      className={
+                        isEn
+                          ? 'font-venue mt-2.5 text-center text-lg font-black tracking-tight text-[#26160c] sm:text-xl'
+                          : 'font-calligraphy mt-2.5 text-center text-xl font-black tracking-[0.12em] text-[#26160c] sm:text-2xl'
+                      }
+                    >
                       {fortune.title}
                     </h3>
 
-                    {/* 4-Line Brush Calligraphy Poem */}
                     <div className="relative my-3 overflow-hidden rounded-2xl border-2 border-[#b5372a]/40 bg-[#f6ead0]/90 px-4 py-3 text-center shadow-inner">
                       <span className="pointer-events-none absolute left-2.5 top-1.5 text-[10px] font-bold tracking-widest text-[#a6362a]/60">
-                        签诗
+                        {isEn ? 'VERSE' : '签诗'}
                       </span>
                       <div className="space-y-0.5">
                         {fortune.poem.map((line, i) => (
                           <p
                             key={i}
                             style={{ animationDelay: `${0.15 + i * 0.11}s` }}
-                            className="animate-ink-line font-brush text-[22px] leading-snug tracking-[0.18em] text-[#1f130a] sm:text-[25px]"
+                            className={
+                              isEn
+                                ? 'animate-ink-line font-serif text-base font-bold italic leading-relaxed text-[#1f130a] sm:text-lg'
+                                : 'animate-ink-line font-brush text-[22px] leading-snug tracking-[0.18em] text-[#1f130a] sm:text-[25px]'
+                            }
                           >
                             {line}
                           </p>
@@ -592,10 +804,11 @@ export function FortuneHall({
                       </div>
                     </div>
 
-                    {/* Interpretation & Yi/Ji */}
                     <div className="space-y-2 text-[13px] leading-relaxed text-[#362315]">
                       <div className="rounded-xl border border-[#b78938]/35 bg-white/45 px-3 py-2">
-                        <strong className="text-[#a3271d]">【天机解签】</strong>
+                        <strong className="text-[#a3271d]">
+                          {isEn ? '[Oracle Reading] ' : '【天机解签】'}
+                        </strong>
                         <span>
                           {isCleansed && fortune.cleansedHint
                             ? fortune.cleansedHint
@@ -606,26 +819,27 @@ export function FortuneHall({
                       <div className="grid gap-2 sm:grid-cols-2">
                         <div className="rounded-xl border border-[#2d6b45]/30 bg-[#2d6b45]/10 px-3 py-2 text-xs leading-relaxed text-[#1b472c]">
                           <strong className="mr-1 rounded bg-[#2d6b45] px-1.5 py-0.5 text-[10px] text-white">
-                            宜
+                            {isEn ? 'DO' : '宜'}
                           </strong>
                           {fortune.yi}
                         </div>
                         <div className="rounded-xl border border-[#a82c22]/30 bg-[#a82c22]/10 px-3 py-2 text-xs leading-relaxed text-[#781b14]">
                           <strong className="mr-1 rounded bg-[#a82c22] px-1.5 py-0.5 text-[10px] text-white">
-                            忌
+                            {isEn ? 'AVOID' : '忌'}
                           </strong>
                           {fortune.ji}
                         </div>
                       </div>
                     </div>
 
-                    {/* 9-Bead Golden Lotus Karma Cleansing Ritual */}
                     {fortune.needsCleansing && !isCleansed && (
                       <div className="mt-3 rounded-2xl border-2 border-[#b52f28]/45 bg-gradient-to-r from-[#b52f28]/12 via-[#d4af37]/15 to-[#b52f28]/12 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="space-y-1">
                             <p className="text-xs font-extrabold text-[#8d2018]">
-                              ✦ 九转金莲化煞：连敲 9 下木鱼当场逆转升为【上吉签】！
+                              {isEn
+                                ? '✦ 9-Lotus Karma Cleansing: Knock Muyu 9x to upgrade into [Great Luck]!'
+                                : '✦ 九转金莲化煞：连敲 9 下木鱼当场逆转升为【上吉签】！'}
                             </p>
                             <div className="flex items-center gap-1.5">
                               {Array.from({ length: 9 }).map((_, idx) => {
@@ -650,7 +864,9 @@ export function FortuneHall({
                             onClick={handleCleanseKnock}
                             className="rounded-xl bg-gradient-to-b from-[#c92f23] to-[#8f1a12] px-3.5 py-2 text-xs font-extrabold text-[#fff8eb] shadow transition hover:brightness-110 active:scale-95 cursor-pointer"
                           >
-                            敲木鱼化煞 ({9 - cleanseCount})
+                            {isEn
+                              ? `Knock Muyu (${9 - cleanseCount} left)`
+                              : `敲木鱼化煞 (${9 - cleanseCount})`}
                           </button>
                         </div>
                       </div>
@@ -659,11 +875,14 @@ export function FortuneHall({
                     {isCleansed && (
                       <div className="mt-3 flex items-center gap-2 rounded-2xl border border-[#2d6b45]/45 bg-[#2d6b45]/14 px-3 py-2 text-xs font-bold text-[#1b472c]">
                         <ShieldCheck className="h-4 w-4 shrink-0" />
-                        <span>九转功德圆满，签运已逆转为【上吉签 · 已化煞】！</span>
+                        <span>
+                          {isEn
+                            ? 'Karma cleansed! Slip upgraded to [Great · Cleansed]!'
+                            : '九转功德圆满，签运已逆转为【上吉签 · 已化煞】！'}
+                        </span>
                       </div>
                     )}
 
-                    {/* Footer: Authentic Square 2x2 Cinnabar Seal + Actions */}
                     <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#b5372a]/25 pt-3">
                       <div className="relative flex items-center gap-3">
                         <div className="relative flex h-13 w-13 items-center justify-center">
@@ -671,14 +890,27 @@ export function FortuneHall({
                             <>
                               <span className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 rounded-md border-2 border-[#c93429] animate-seal-shockwave" />
                               <SquareCinnabarSeal
-                                text={isCleansed ? '化煞呈祥' : fortune.sealText}
+                                text={
+                                  isCleansed
+                                    ? isEn
+                                      ? 'PURE'
+                                      : '化煞呈祥'
+                                    : fortune.sealText
+                                }
+                                isEn={isEn}
                               />
                             </>
                           )}
                         </div>
                         <div className="text-xs text-[#6b4f28]">
-                          <p className="font-bold text-[#4a2e14]">{selectedShrine.name} · 护法敕令</p>
-                          <p className="text-[11px]">心诚则灵 · 诸恶退散</p>
+                          <p className="font-bold text-[#4a2e14]">
+                            {isEn
+                              ? `${shrineDisplayName} · Temple Decree`
+                              : `${selectedShrine.name} · 护法敕令`}
+                          </p>
+                          <p className="text-[11px]">
+                            {isEn ? 'Sincerity Brings Acceptance' : '心诚则灵 · 诸恶退散'}
+                          </p>
                         </div>
                       </div>
 
@@ -689,7 +921,7 @@ export function FortuneHall({
                           className="inline-flex items-center gap-1.5 rounded-xl border border-[#8b6525]/55 bg-[#f5e7c9] px-3 py-1.5 text-xs font-bold text-[#4f3618] transition hover:bg-[#ead6ad] cursor-pointer"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
-                          再求一签
+                          {isEn ? 'Draw Again' : '再求一签'}
                         </button>
                         <button
                           type="button"
@@ -697,14 +929,16 @@ export function FortuneHall({
                           className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2e1c10] via-[#452a17] to-[#2e1c10] px-3.5 py-1.5 text-xs font-extrabold text-[#ffe696] shadow transition hover:brightness-115 cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5" />
-                          保存宣纸灵签海报
+                          {isEn ? 'Save Oracle Poster' : '保存宣纸灵签海报'}
                         </button>
                       </div>
                     </div>
 
                     {posterUrl && (
                       <p className="mt-1.5 text-right text-[11px] font-semibold text-[#7c4e1d]">
-                        ✦ 已导出高清洒金宣纸海报（760×1080 PNG）！
+                        {isEn
+                          ? '✦ Exported high-res rice-paper PNG poster (760×1080)!'
+                          : '✦ 已导出高清洒金宣纸海报（760×1080 PNG）！'}
                       </p>
                     )}
                   </div>

@@ -1,4 +1,5 @@
 import type { Shrine } from '../types';
+import type { Lang } from './i18n';
 
 export interface CcfddlConference {
   shortName: string;
@@ -156,16 +157,16 @@ export function getConferenceRankTag(shrine: Shrine): 'A' | 'B' | 'C' | '顶' {
   return 'C';
 }
 
-/** Compute compact countdown badge for staircase plaques (e.g. '今日', '9d', '42d', '审') */
-export function getShortDdlBadge(conf?: CcfddlConference): ShortDdlBadge | null {
+/** Compute compact countdown badge for staircase plaques (e.g. '今日'/'Today', '9d', '42d', '审'/'Rev') */
+export function getShortDdlBadge(conf?: CcfddlConference, lang: Lang = 'zh'): ShortDdlBadge | null {
   if (!conf || !conf.deadlineIso) return null;
   const diffMs = new Date(conf.deadlineIso).getTime() - Date.now();
   if (diffMs <= 0) {
-    return { label: '审', status: 'closed', daysLeft: null };
+    return { label: lang === 'en' ? 'Rev' : '审', status: 'closed', daysLeft: null };
   }
   const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
   if (days <= 1) {
-    return { label: '今日', status: 'urgent', daysLeft: 1 };
+    return { label: lang === 'en' ? 'Now' : '今日', status: 'urgent', daysLeft: 1 };
   }
   return {
     label: `${days}d`,
@@ -230,17 +231,23 @@ export function getSortedConferenceShrines(
 }
 
 /** Format human-friendly CCFDDL countdown text */
-export function formatCcfddlCountdown(conf?: CcfddlConference): string | null {
+export function formatCcfddlCountdown(conf?: CcfddlConference, lang: Lang = 'zh'): string | null {
   if (!conf) return null;
   const tag = `${conf.shortName}${conf.year ? ` '${conf.year.slice(-2)}` : ''}`;
   if (!conf.deadlineIso) {
-    return `${tag} · 截稿期待定 (${conf.deadline || 'TBD'})`;
+    return lang === 'en'
+      ? `${tag} · Deadline TBD (${conf.deadline || 'TBD'})`
+      : `${tag} · 截稿期待定 (${conf.deadline || 'TBD'})`;
   }
   const diff = new Date(conf.deadlineIso).getTime() - Date.now();
   if (diff <= 0) {
-    return `${tag} 本届已截稿 (${conf.deadline.split(' ')[0]}) · 审稿祈福期`;
+    return lang === 'en'
+      ? `${tag} Closed (${conf.deadline.split(' ')[0]}) · In Review`
+      : `${tag} 本届已截稿 (${conf.deadline.split(' ')[0]}) · 审稿祈福期`;
   }
   const days = Math.floor(diff / (1000 * 60 * 60 * 24));
   const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  return `距 ${tag} 截稿 ${days} 天 ${hours} 小时 (${conf.timezone})`;
+  return lang === 'en'
+    ? `${tag} DDL in ${days}d ${hours}h (${conf.timezone})`
+    : `距 ${tag} 截稿 ${days} 天 ${hours} 小时 (${conf.timezone})`;
 }

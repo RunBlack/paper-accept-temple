@@ -124,17 +124,17 @@
   animation: floatUpFade 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes danmakuScroll {
+@keyframes danmakuSeamless {
   0% {
-    transform: translateX(100vw);
+    transform: translateX(0);
   }
   100% {
-    transform: translateX(-110%);
+    transform: translateX(-50%);
   }
 }
 
-.animate-danmaku {
-  animation: danmakuScroll linear infinite;
+.animate-danmaku-seamless {
+  animation: danmakuSeamless linear infinite;
 }
 
 @keyframes malletStrike {
@@ -425,6 +425,67 @@
     linear-gradient(180deg, #fdf8ec 0%, #f6e7c6 52%, #efe0bc 100%);
   background-size: 120px 120px, 150px 150px, 135px 135px, 165px 165px, 100% 100%;
   color: #2b1d12;
+}
+
+/* Living Temple Characters: Enshrined Deity, Cloud Reviewers, and Bowing Incense Pilgrims */
+@keyframes deityLevitate {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.animate-deity-levitate {
+  animation: deityLevitate 4.4s ease-in-out infinite;
+}
+
+@keyframes cloudReviewerBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(0.8deg);
+  }
+}
+
+.animate-reviewer-bob {
+  animation: cloudReviewerBob 4.8s ease-in-out infinite;
+}
+
+@keyframes pilgrimIncenseBow {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  35% {
+    transform: rotate(3.2deg) translateY(1.5px);
+  }
+  55% {
+    transform: rotate(3.2deg) translateY(1.5px);
+  }
+}
+
+@keyframes pilgrimIncenseBowLeft {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  35% {
+    transform: rotate(-3.2deg) translateY(1.5px);
+  }
+  55% {
+    transform: rotate(-3.2deg) translateY(1.5px);
+  }
+}
+
+.animate-pilgrim-bow-right {
+  transform-origin: 50% 92%;
+  animation: pilgrimIncenseBow 4.2s ease-in-out infinite;
+}
+
+.animate-pilgrim-bow-left {
+  transform-origin: 50% 92%;
+  animation: pilgrimIncenseBowLeft 4.6s ease-in-out infinite;
 }
 
 .shrine-scrollbar {

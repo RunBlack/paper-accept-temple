@@ -1,6 +1,6 @@
-export type LadderSide = 'conference' | 'journal';
+export type LadderSide = 'conference' | 'journal' | 'special';
 
-export type ShrineCategory = 'guardian' | 'conf-b' | 'ai-conf' | 'journal' | 'apex';
+export type ShrineCategory = 'guardian' | 'conf-b' | 'ai-conf' | 'journal' | 'apex' | 'special';
 
 export interface Shrine {
   id: string;
